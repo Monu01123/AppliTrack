@@ -5,11 +5,12 @@
 
 const prisma = require("../lib/prisma");
 const { getCache, setCache, delCache } = require("../lib/redis");
+const { interviewPipelineStatuses, pipelineStatus } = require("../lib/applications");
+const summarizeFunnel = require("../lib/funnelInsights");
 
 // Recommended color palette for Recharts bar & pie charts
 const STATUS_COLORS = {
   APPLIED:      "#3b82f6",  // Blue (initial application)
-  PHONE_SCREEN: "#8b5cf6",  // Purple (recruiter call)
   OA_RECEIVED:  "#06b6d4",  // Cyan (online assessment)
   INTERVIEW:    "#f59e0b",  // Amber (technical / hiring manager rounds)
   OFFER:        "#10b981",  // Green (success!)
@@ -24,7 +25,7 @@ const getAnalyticsSummary = async (req, res, next) => {
     const cacheKey = `analytics:summary:${req.userId}`;
     const cachedData = await getCache(cacheKey);
     
-    if (cachedData) {
+    if (cachedData && !cachedData.byStatus?.some((stage) => stage.name === "PHONE_SCREEN")) {
       return res.json({ ...cachedData, cached: true });
     }
 
@@ -47,8 +48,9 @@ const getAnalyticsSummary = async (req, res, next) => {
     });
 
     const byStatus = Object.keys(STATUS_COLORS).map((status) => {
-      const countObj = statusCounts.find((c) => c.status === status);
-      const count = countObj ? countObj._count.status : 0;
+      const count = statusCounts.reduce((sum, row) => (
+        pipelineStatus(row.status) === status ? sum + row._count.status : sum
+      ), 0);
       return { name: status, count, fill: STATUS_COLORS[status] };
     });
 
@@ -164,6 +166,24 @@ const getGoalStats = async (req, res, next) => {
   }
 };
 
+const getFunnelInsights = async (req, res, next) => {
+  try {
+    const applications = await prisma.application.findMany({
+      where: { userId: req.userId, deletedAt: null },
+      select: {
+        source: true, tags: true, status: true, appliedAt: true,
+        statusHistory: {
+          select: { status: true, occurredAt: true },
+          orderBy: [{ occurredAt: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }, { id: "asc" }],
+        },
+      },
+    });
+    res.json(summarizeFunnel(applications));
+  } catch (err) {
+    next(err);
+  }
+};
+
 const updateDailyTarget = async (req, res, next) => {
   try {
     const { dailyTarget } = req.body;
@@ -206,7 +226,7 @@ const sendWeeklyDigest = async (req, res, next) => {
         where: { userId: req.userId, deletedAt: null, appliedAt: { gte: sevenDaysAgo } },
       }),
       prisma.application.count({
-        where: { userId: req.userId, deletedAt: null, status: "INTERVIEW" },
+        where: { userId: req.userId, deletedAt: null, status: { in: interviewPipelineStatuses } },
       }),
       prisma.application.count({
         where: { userId: req.userId, deletedAt: null, status: "OFFER" },
@@ -233,6 +253,7 @@ const sendWeeklyDigest = async (req, res, next) => {
 
 module.exports = {
   getAnalyticsSummary,
+  getFunnelInsights,
   sendWeeklyDigest,
   getGoalStats,
   updateDailyTarget,

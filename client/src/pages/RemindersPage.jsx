@@ -3,35 +3,22 @@
 // Scheduled Follow-up Reminders — pinned index card stack.
 // All state, fetch, delete logic are 100% unchanged.
 
-import React, { useState, useEffect } from "react";
+import React from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import api from "../lib/api";
+import { remindersQueryKey, useFollowUps } from "../lib/workspaceAgenda";
 import { Bell, Trash2, Calendar, CheckCircle2, Building2 } from "lucide-react";
 
 const ROTS = ["cork-card-r1","cork-card-r2","cork-card-r3","cork-card-r5","cork-card-r6","cork-card-r4"];
 
 export const RemindersPage = () => {
-  const [reminders, setReminders] = useState([]);
-  const [loading, setLoading]     = useState(true);
-
-  const fetchReminders = async () => {
-    try {
-      setLoading(true);
-      const res  = await api.get("/reminders");
-      const list = Array.isArray(res.data) ? res.data : res.data?.data || [];
-      setReminders(list);
-    } catch (err) {
-      console.error("Failed to fetch reminders:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => { fetchReminders(); }, []);
+  const queryClient = useQueryClient();
+  const { data: reminders = [], isPending: loading, isError, refetch } = useFollowUps();
 
   const handleDeleteReminder = async (id) => {
     try {
       await api.delete(`/reminders/${id}`);
-      setReminders((prev) => prev.filter((r) => r.id !== id));
+      queryClient.invalidateQueries({ queryKey: remindersQueryKey });
     } catch (err) {
       console.error("Failed to cancel reminder:", err);
     }
@@ -56,6 +43,8 @@ export const RemindersPage = () => {
           <div className="cork-spinner" />
         </div>
 
+      ) : isError ? (
+        <p role="alert">Couldn’t load reminders. <button type="button" className="btn-string" onClick={() => refetch()}>Try again</button></p>
       ) : reminders.length === 0 ? (
         <div className="cork-card-flat" style={{ maxWidth: 400, margin: "0 auto", textAlign: "center" }}>
           <Bell size={32} style={{ color: "var(--grey)", margin: "0 auto 1rem", display: "block" }} />
@@ -110,9 +99,9 @@ export const RemindersPage = () => {
 
                   {/* Right: status stamp + delete */}
                   <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexShrink: 0 }}>
-                    {rem.sent ? (
+                    {rem.completedAt || rem.sent ? (
                       <span className="stamp stamp-sent" style={{ display: "flex", alignItems: "center", gap: "0.25rem" }}>
-                        <CheckCircle2 size={10} /> Sent
+                        <CheckCircle2 size={10} /> {rem.completedAt ? "Done" : "Sent"}
                       </span>
                     ) : (
                       <span className="stamp stamp-pending">Pending</span>

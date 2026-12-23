@@ -13,7 +13,6 @@
   --card:         #FAF7F0;   /* index card surface */
   --string:       #B23A2F;   /* accent red — CTAs, alerts */
   --stamp-blue:   #2F4B7C;   /* Applied stamp */
-  --stamp-purple: #6D3F96;   /* Phone Screen stamp */
   --stamp-cyan:   #0E7490;   /* OA Received stamp */
   --stamp-amber:  #8B5E00;   /* Interview stamp */
   --stamp-green:  #2D6A4F;   /* Offer stamp */
@@ -173,7 +172,6 @@
   }
 
   .stamp-applied   { color: var(--stamp-blue);   }
-  .stamp-phone     { color: var(--stamp-purple);  }
   .stamp-oa        { color: var(--stamp-cyan);    }
   .stamp-interview { color: var(--stamp-amber);   }
   .stamp-offer     { color: var(--stamp-green);   }
@@ -181,6 +179,17 @@
   .stamp-ghosted   { color: var(--stamp-grey);    }
   .stamp-pending   { color: var(--string);        }
   .stamp-sent      { color: var(--stamp-green);   }
+
+  .stamp-custom-stage {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    transform: none;
+    white-space: normal;
+  }
+
+  .application-card-stage {
+    margin-top: 0.35rem;
+  }
 
   /* ── 5. Washi Tape Label ────────────────────────────────────────────────── */
   .tape-label {
@@ -351,6 +360,127 @@
     padding-left: 1rem;
   }
 
+  .application-history {
+    margin-bottom: 1.25rem;
+    padding: 0.875rem;
+    border: 1px solid rgba(31,28,23,0.15);
+    border-radius: 3px;
+    background: var(--wall);
+    color: var(--ink);
+    font-family: var(--font-ui);
+    font-size: 0.8rem;
+  }
+
+  .application-history-header,
+  .application-history-entry,
+  .application-history-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .application-history-header h3 {
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  .application-history-header .btn-cork-outline {
+    padding: 0.3rem 0.55rem;
+    font-size: 0.72rem;
+  }
+
+  .application-history-list {
+    margin-top: 0.6rem;
+    padding-left: 0.55rem;
+  }
+
+  .application-history-list li {
+    position: relative;
+    padding: 0.25rem 0 0.5rem 0.85rem;
+    border-left: 1px solid rgba(31,28,23,0.2);
+  }
+
+  .application-history-list li::before {
+    content: "";
+    position: absolute;
+    top: 0.58rem;
+    left: -0.22rem;
+    width: 0.38rem;
+    height: 0.38rem;
+    border-radius: 50%;
+    background: var(--grey);
+  }
+
+  .application-history-entry time,
+  .application-history-entry span,
+  .application-history p {
+    color: var(--grey);
+  }
+
+  .application-history-entry strong {
+    overflow-wrap: anywhere;
+  }
+
+  .application-history [role="alert"] {
+    color: var(--string);
+  }
+
+  .application-history-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .application-date-label {
+    display: block;
+    margin-bottom: 0.35rem;
+    color: var(--grey);
+    font-family: var(--font-ui);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .application-history-form {
+    display: grid;
+    gap: 0.6rem;
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px dashed rgba(31,28,23,0.2);
+  }
+
+  .application-custom-stage {
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  .application-stage-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--font-ui);
+    font-size: 0.8rem;
+    color: var(--ink);
+  }
+
+  .application-stage-toggle input {
+    accent-color: var(--string);
+  }
+
+  .application-history-actions {
+    justify-content: flex-end;
+  }
+
+  @media (max-width: 420px) {
+    .application-history-fields {
+      grid-template-columns: 1fr;
+    }
+  }
+
   /* ── 8. Column Lane (kanban column background) ──────────────────────────── */
   .cork-lane {
     background: var(--wall-2);
@@ -391,6 +521,548 @@
   /* Hide scrollbar for Chrome, Safari and Opera */
   .cork-lane-scroll::-webkit-scrollbar {
     display: none;
+  }
+
+  .application-workspace {
+    --workspace-border: color-mix(in srgb, var(--ink) 14%, var(--wall));
+    display: grid;
+    gap: 0.85rem;
+    min-width: 0;
+  }
+
+  .application-workspace-stages {
+    --ribbon-tip: 0.75rem;
+    --ribbon-seam: 0.2rem;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(9.25rem, calc(100% / var(--workspace-hiring-stage-count)));
+    margin: 0;
+    padding: 0.25rem 0.2rem 0.45rem;
+    list-style: none;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--grey) 45%, var(--wall)) transparent;
+  }
+
+  .application-workspace-step {
+    display: grid;
+    min-width: 0;
+  }
+
+  .application-workspace-stage {
+    --ribbon-notch: var(--ribbon-tip);
+    --ribbon-fill: color-mix(in srgb, var(--stamp-green) 8%, var(--wall));
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+    min-height: 2.9rem;
+    padding: 0.5rem calc(var(--ribbon-tip) + 0.55rem) 0.5rem calc(var(--ribbon-notch) + 0.55rem);
+    clip-path: polygon(0 0, calc(100% - var(--ribbon-tip)) 0, 100% 50%, calc(100% - var(--ribbon-tip)) 100%, 0 100%, var(--ribbon-notch) 50%);
+    background: var(--ribbon-fill);
+    color: var(--ink);
+    font-size: 0.83rem;
+    font-weight: 650;
+    line-height: 1.25;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  .application-workspace-step:not(:last-child) .application-workspace-stage {
+    width: calc(100% + var(--ribbon-tip) - var(--ribbon-seam));
+  }
+
+  .application-workspace-step:first-child .application-workspace-stage {
+    --ribbon-notch: 0rem;
+    border-radius: 0.5rem 0 0 0.5rem;
+  }
+
+  .application-workspace-stage:hover {
+    background: color-mix(in srgb, var(--stamp-green) 16%, var(--wall));
+  }
+
+  .application-workspace-stage[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--stamp-green) 80%, var(--ink));
+    color: var(--card);
+  }
+
+  .application-workspace-stage:focus-visible::after {
+    content: "";
+    position: absolute;
+    inset: 0.2rem calc(var(--ribbon-tip) + 0.2rem) 0.2rem calc(var(--ribbon-notch) + 0.2rem);
+    border: 2px solid currentColor;
+    border-radius: 0.25rem;
+    pointer-events: none;
+  }
+
+  .application-workspace-outcomes > summary:focus-visible {
+    outline: 2px solid var(--stamp-blue);
+    outline-offset: 2px;
+  }
+
+  .application-workspace-count {
+    min-width: 1.35rem;
+    padding: 0.15rem 0.35rem;
+    border-radius: 1rem;
+    background: var(--wall);
+    color: var(--grey);
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
+    text-align: center;
+  }
+
+  .application-workspace-stage[aria-pressed="true"] .application-workspace-count {
+    background: var(--card);
+    color: var(--stamp-green);
+  }
+
+  .application-workspace-panel {
+    --workspace-stage-tint: color-mix(in srgb, var(--stage-accent) 12%, var(--card));
+    --workspace-stage-ink: color-mix(in srgb, var(--stage-accent) 78%, var(--ink));
+    min-width: 0;
+    border: 1px solid var(--workspace-border);
+    border-radius: 0.65rem;
+    background: var(--card);
+  }
+
+  .application-workspace-panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.35rem 1rem;
+    padding: 0.9rem 1rem;
+  }
+
+  .application-workspace-panel-header h2 {
+    font-size: 1.35rem;
+    font-weight: 650;
+    color: var(--stamp-green);
+  }
+
+  .application-workspace-panel-header h3 {
+    font: 650 0.95rem/1.25 var(--font-ui);
+  }
+
+  .application-workspace-panel-header p,
+  .application-workspace-empty {
+    color: var(--grey);
+    font-size: 0.8rem;
+  }
+
+  .application-workspace-empty {
+    padding: 0.75rem 1rem 1rem;
+    border-top: 1px solid var(--workspace-border);
+  }
+
+  .application-workspace-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) max-content max-content;
+    align-items: center;
+    gap: 0.55rem 1rem;
+    min-height: 4rem;
+    padding: 0.7rem 1rem;
+    border-top: 1px solid var(--workspace-border);
+    overflow-wrap: anywhere;
+  }
+
+  .application-workspace-row-title h4 {
+    font-size: 0.95rem;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  .application-workspace-row-title p,
+  .application-workspace-row-date {
+    color: var(--grey);
+    font-size: 0.78rem;
+  }
+
+  .application-workspace-row-title p {
+    margin-top: 0.15rem;
+    line-height: 1.35;
+  }
+
+  .application-workspace-row-details,
+  .application-workspace-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  .application-workspace-custom-stage,
+  .application-workspace-interview,
+  .application-workspace-tag {
+    max-width: 100%;
+    padding: 0.1rem 0.45rem;
+    border-radius: 0.35rem;
+    font-size: 0.72rem;
+    line-height: 1.5;
+  }
+
+  .application-workspace-custom-stage {
+    background: var(--workspace-stage-tint);
+    color: var(--workspace-stage-ink);
+    font-weight: 650;
+  }
+
+  .application-workspace-interview {
+    background: var(--wall);
+  }
+
+  .application-workspace-tag {
+    background: color-mix(in srgb, var(--tape) 45%, var(--card));
+    color: var(--ink);
+    text-align: left;
+  }
+
+  .application-workspace-tag:hover,
+  .application-workspace-tag[aria-pressed="true"] {
+    background: var(--tape);
+  }
+
+  .application-workspace-notes {
+    display: -webkit-box;
+    flex: 1 1 100%;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    color: var(--grey);
+    font-size: 0.75rem;
+    line-height: 1.35;
+  }
+
+  .application-workspace-actions {
+    gap: 0.15rem;
+    justify-content: flex-end;
+  }
+
+  .application-workspace-actions .btn-icon {
+    width: 1.7rem;
+    height: 1.7rem;
+    padding: 0;
+    border-radius: 0.3rem;
+  }
+
+  .application-rounds {
+    grid-column: 1 / -1;
+    min-width: 0;
+    border: 1px solid var(--workspace-border);
+    border-radius: 0.45rem;
+    background: color-mix(in srgb, var(--wall) 40%, var(--card));
+    font-size: 0.8rem;
+  }
+
+  .application-rounds > summary {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) minmax(0, 1.3fr);
+    align-items: baseline;
+    gap: 0.35rem 1rem;
+    min-height: 2.75rem;
+    padding: 0.55rem 0.7rem;
+    border-radius: 0.45rem;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .application-rounds > summary::-webkit-details-marker { display: none; }
+
+  .application-rounds > summary:hover {
+    background: color-mix(in srgb, var(--wall) 70%, var(--card));
+  }
+
+  .application-rounds-toggle,
+  .application-rounds-summary-field,
+  .application-rounds-item-heading,
+  .application-rounds-item-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.15rem 0.4rem;
+  }
+
+  .application-rounds-toggle {
+    align-items: center;
+    color: var(--ink);
+    font-weight: 650;
+  }
+
+  .application-rounds[open] .application-rounds-toggle svg { transform: rotate(180deg); }
+
+  .application-rounds-summary-field > span,
+  .application-rounds-item-meta,
+  .application-rounds-notes {
+    color: var(--grey);
+    font-size: 0.75rem;
+  }
+
+  .application-rounds-summary-field strong,
+  .application-rounds-item-heading strong {
+    font-weight: 650;
+  }
+
+  .application-rounds-list {
+    --round-flow-border: color-mix(in srgb, var(--ink) 15%, var(--wall));
+    --round-marker-size: 1.85rem;
+    --round-marker-offset: 0.55rem;
+    --round-flow-gap: 0.35rem;
+    display: grid;
+    gap: var(--round-flow-gap);
+    margin: 0;
+    padding: 0.65rem 0.7rem;
+    border-top: 1px solid var(--round-flow-border);
+    list-style: none;
+  }
+
+  .application-rounds-item {
+    --round-result-ink: var(--grey);
+    --round-result-fill: var(--wall);
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--round-marker-size) minmax(0, 1fr);
+    align-items: start;
+    gap: 0.55rem;
+  }
+
+  .application-rounds-item[data-outcome="passed"] {
+    --round-result-ink: var(--stamp-green);
+    --round-result-fill: color-mix(in srgb, var(--stamp-green) 11%, var(--card));
+  }
+
+  .application-rounds-item[data-outcome="failed"] {
+    --round-result-ink: var(--string);
+    --round-result-fill: color-mix(in srgb, var(--string) 9%, var(--card));
+  }
+
+  .application-rounds-item:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    inset-block-start: var(--round-marker-offset);
+    inset-block-end: calc(-1 * (var(--round-flow-gap) + var(--round-marker-offset)));
+    inset-inline-start: calc(var(--round-marker-size) / 2);
+    border-inline-start: 1px solid var(--round-flow-border);
+  }
+
+  .application-rounds-item[data-outcome="passed"]::before {
+    border-color: color-mix(in srgb, var(--stamp-green) 40%, var(--round-flow-border));
+  }
+
+  .application-rounds-marker {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: var(--round-marker-size);
+    height: var(--round-marker-size);
+    margin-top: var(--round-marker-offset);
+    border: 1px solid color-mix(in srgb, var(--round-result-ink) 23%, var(--round-result-fill));
+    border-radius: 50%;
+    background: var(--round-result-fill);
+    color: var(--round-result-ink);
+  }
+
+  .application-rounds-item[aria-current="step"] .application-rounds-marker {
+    border-color: var(--stamp-green);
+    background: var(--stamp-green);
+    color: var(--card);
+  }
+
+  .application-rounds-item-body {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.75rem;
+    min-height: 2.95rem;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid transparent;
+    border-radius: 0.45rem;
+  }
+
+  .application-rounds-item[aria-current="step"] .application-rounds-item-body {
+    border-color: color-mix(in srgb, var(--stamp-green) 25%, var(--card));
+    background: color-mix(in srgb, var(--stamp-green) 7%, var(--card));
+  }
+
+  .application-rounds-item-main { min-width: 0; flex: 1 1 12rem; }
+
+  .application-rounds-outcome {
+    padding: 0.05rem 0.35rem;
+    border-radius: 0.3rem;
+    background: var(--round-result-fill);
+    color: var(--round-result-ink);
+    font-size: 0.7rem;
+    font-weight: 600;
+  }
+
+  .application-rounds-result {
+    border: 1px solid color-mix(in srgb, var(--round-result-ink) 22%, var(--round-result-fill));
+    cursor: pointer;
+  }
+
+  .application-rounds-result:disabled { cursor: wait; }
+
+  .application-rounds-current {
+    color: var(--stamp-green);
+    font-size: 0.7rem;
+    font-weight: 650;
+  }
+
+  .application-rounds-notes { flex: 1 1 100%; white-space: pre-wrap; }
+
+  .application-rounds-select {
+    display: inline-flex;
+    gap: 0.3rem;
+    align-items: center;
+    padding: 0.25rem 0.55rem;
+    border: 1px solid var(--workspace-border);
+    border-radius: 0.35rem;
+    background: var(--card);
+    font-size: 0.75rem;
+  }
+
+  .application-rounds-select:hover:not(:disabled) { border-color: var(--stamp-green); }
+  .application-rounds-select:disabled { color: var(--grey); cursor: default; }
+
+  .application-rounds-actions,
+  .application-rounds-edit-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.55rem;
+  }
+
+  .application-rounds-edit {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    flex: 1 1 100%;
+    gap: 0.55rem;
+    min-width: 0;
+    padding: 0.65rem;
+    border: 1px solid var(--workspace-border);
+    border-radius: 0.4rem;
+    background: var(--card);
+  }
+
+  .application-rounds-edit-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: 0.55rem;
+  }
+
+  .application-rounds-edit label,
+  .application-rounds-edit .cork-input { min-width: 0; }
+  .application-rounds-edit .cork-input { font-size: 0.8rem; }
+  .application-rounds-edit input[type="datetime-local"] { padding-inline: 0.45rem; }
+  .application-rounds-edit textarea { resize: vertical; }
+  .application-rounds-edit .application-rounds-error { padding: 0; }
+  .application-rounds-edit-actions { justify-content: flex-end; }
+
+  .application-rounds-empty,
+  .application-rounds-error {
+    padding: 0.45rem 0.7rem 0.6rem;
+  }
+
+  .application-rounds-error { color: var(--string); }
+
+  .interview-round-editor {
+    border: 1px solid color-mix(in srgb, var(--ink) 15%, var(--wall));
+    border-radius: 0.55rem;
+    background: color-mix(in srgb, var(--wall) 40%, var(--card));
+    font-size: 0.8rem;
+  }
+
+  .interview-round-editor-header,
+  .interview-round-editor-actions,
+  .interview-round-editor-footer {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.65rem;
+  }
+
+  .interview-round-editor-header { justify-content: space-between; padding: 0.65rem 0.75rem; }
+  .interview-round-editor-header h3 { font-size: 1rem; }
+  .interview-round-editor-header span { color: var(--grey); }
+  .interview-round-editor-actions select { width: auto; font-size: 0.75rem; padding: 0.2rem 0.35rem; }
+  .interview-round-editor-notes { font-size: 0.8rem; resize: vertical; }
+
+  .interview-round-editor-entry {
+    display: grid;
+    gap: 0.55rem;
+    padding: 0.7rem 0.75rem;
+    border-top: 1px solid color-mix(in srgb, var(--ink) 15%, var(--wall));
+  }
+
+  .interview-round-editor-hint { color: var(--grey); font-size: 0.75rem; }
+  .interview-round-editor-footer [role="alert"] { color: var(--string); }
+  .interview-round-editor-footer .btn-cork-outline { margin-inline-start: auto; }
+
+  @media (max-width: 560px) {
+    .application-rounds > summary,
+    .interview-round-editor-entry .application-history-fields { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  .application-workspace-outcomes {
+    border-top: 1px solid var(--workspace-border);
+  }
+
+  .application-workspace-outcomes > summary {
+    display: flex;
+    gap: 0.45rem;
+    align-items: center;
+    width: fit-content;
+    min-height: 2.75rem;
+    color: var(--grey);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .application-workspace-outcomes > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .application-workspace-outcomes[open] > summary svg {
+    transform: rotate(180deg);
+  }
+
+  .application-workspace-outcome-list {
+    display: grid;
+    gap: 0.55rem;
+  }
+
+  @media (max-width: 720px) {
+    .application-workspace-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.45rem 0.65rem;
+    }
+
+    .application-workspace-row-details,
+    .application-workspace-row-date {
+      grid-column: 1 / -1;
+    }
+
+    .application-workspace-row-details:empty,
+    .application-workspace-row-date:empty {
+      display: none;
+    }
+
+    .application-workspace-actions {
+      grid-column: 2;
+      grid-row: 1;
+      max-width: 9rem;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .application-workspace-actions .btn-icon { width: 2rem; height: 2rem; }
   }
 
   /* ── 9. Divider line ────────────────────────────────────────────────────── */

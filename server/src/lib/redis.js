@@ -6,6 +6,8 @@
 const { createClient } = require("redis");
 
 const redisUrl = process.env.REDIS_URL || "redis://127.0.0.1:6379";
+const redisEnabled = process.env.NODE_ENV === "production" || Boolean(process.env.REDIS_URL);
+const AI_SCORE_DAILY_LIMIT = 10;
 
 const redisClient = createClient({
   url: redisUrl,
@@ -21,6 +23,21 @@ const redisClient = createClient({
   },
 });
 
+const aiScoreAttemptScript = `
+  local current = tonumber(redis.call("GET", KEYS[1]) or "0")
+  local limit = tonumber(ARGV[1])
+
+  if current >= limit then
+    return limit + 1
+  end
+
+  current = redis.call("INCR", KEYS[1])
+  if current == 1 then
+    redis.call("EXPIRE", KEYS[1], ARGV[2])
+  end
+  return current
+`;
+
 redisClient.on("error", (err) => {
   // We log the error but don't crash.
   // The cache methods below will just gracefully fallback to DB.
@@ -31,10 +48,13 @@ redisClient.on("connect", () => {
   console.log("Redis Client Connected");
 });
 
-// Immediately attempt to connect
-redisClient.connect().catch((err) => {
-  console.error("Initial Redis connection failed:", err.message);
-});
+if (redisEnabled) {
+  redisClient.connect().catch((err) => {
+    console.error("Initial Redis connection failed:", err.message);
+  });
+} else {
+  console.log("Redis is disabled locally; cache operations will use their fallbacks.");
+}
 
 /**
  * Helper to gracefully get JSON from Redis.
@@ -76,9 +96,44 @@ const delCache = async (key) => {
   }
 };
 
+const consumeDailyAiScoreAttempt = async (userId) => {
+  if (!redisClient.isReady) {
+    const error = new Error("AI scoring is temporarily unavailable because quota enforcement is unavailable.");
+    error.statusCode = 503;
+    throw error;
+  }
+
+  const dateParts = new Intl.DateTimeFormat("en", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const { year, month, day } = Object.fromEntries(
+    dateParts.filter(({ type }) => ["year", "month", "day"].includes(type)).map(({ type, value }) => [type, value]),
+  );
+  const date = `${year}-${month}-${day}`;
+  const key = `ai-score:attempts:${userId}:${date}`;
+
+  try {
+    const count = await redisClient.eval(aiScoreAttemptScript, {
+      keys: [key],
+      arguments: [String(AI_SCORE_DAILY_LIMIT), "172800"],
+    });
+    return { allowed: Number(count) <= AI_SCORE_DAILY_LIMIT };
+  } catch {
+    console.error("[AI quota] Redis request failed; refusing unmetered AI scoring.");
+    const error = new Error("AI scoring is temporarily unavailable because quota enforcement is unavailable.");
+    error.statusCode = 503;
+    throw error;
+  }
+};
+
 module.exports = {
   redisClient,
   getCache,
   setCache,
   delCache,
+  consumeDailyAiScoreAttempt,
+  AI_SCORE_DAILY_LIMIT,
 };

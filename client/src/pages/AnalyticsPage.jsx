@@ -5,6 +5,7 @@
 
 import React, { useState, useEffect } from "react";
 import api from "../lib/api";
+import { FunnelInsights } from "../components/FunnelInsights";
 import {
   PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
 } from "recharts";
@@ -16,7 +17,6 @@ import {
 // Updated chart colors to match corkboard palette
 const COLORS = {
   APPLIED:      "#2F4B7C",  // --stamp-blue
-  PHONE_SCREEN: "#6D3F96",  // --stamp-purple
   OA_RECEIVED:  "#0E7490",  // --stamp-cyan
   INTERVIEW:    "#8B5E00",  // --stamp-amber
   OFFER:        "#2D6A4F",  // --stamp-green
@@ -93,7 +93,7 @@ export const AnalyticsPage = () => {
 
   const barData            = pieData;
   const activePipelineCount = pieData
-    .filter((d) => d.statusKey === "PHONE_SCREEN" || d.statusKey === "OA_RECEIVED" || d.statusKey === "INTERVIEW")
+    .filter((d) => d.statusKey === "OA_RECEIVED" || d.statusKey === "INTERVIEW")
     .reduce((acc, curr) => acc + curr.value, 0);
 
   const goals = data.goals || { dailyTarget: 3, applicationsToday: 0, streakDays: 0 };
@@ -282,6 +282,8 @@ export const AnalyticsPage = () => {
           </div>
         </div>
       </div>
+
+      <FunnelInsights />
 
       {/* ── Tag Distribution ────────────────────────────────────────────── */}
       {data.tagCounts && data.tagCounts.length > 0 && (

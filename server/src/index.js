@@ -50,8 +50,10 @@ const globalLimiter = rateLimit({
   max: 300,
   standardHeaders: true,
   legacyHeaders: false,
-  store: new RedisStore({
-    sendCommand: (...args) => redisClient.sendCommand(args),
+  ...(process.env.NODE_ENV === "production" && {
+    store: new RedisStore({
+      sendCommand: (...args) => redisClient.sendCommand(args),
+    }),
   }),
   message: {
     error: "Too many requests from this IP, please try again after 15 minutes.",
@@ -61,7 +63,7 @@ app.use(globalLimiter);
 
 // ─── 6. PARSING MIDDLEWARE ───────────────────────────────────────────────────
 
-app.use(express.json({ limit: "10kb" }));
+app.use(express.json({ limit: "50kb" }));
 app.use(cookieParser());
 
 // ─── 7. ROUTES ───────────────────────────────────────────────────────────────
@@ -82,6 +84,7 @@ app.use("/api/reminders", require("./routes/reminders"));
 app.use("/api/resumes", require("./routes/resumes"));
 app.use("/api/stages", require("./routes/stagesItem"));
 app.use("/api/public", require("./routes/public"));
+app.use("/api/autofill", require("./routes/autofill"));
 
 app.use((req, res) => {
   res.status(404).json({ error: `Route ${req.method} ${req.path} not found` });

@@ -10,7 +10,6 @@ export const PublicProfilePage = () => {
 
   const STATUS_COLORS = {
     APPLIED:      "bg-sky-500/10 text-sky-400 border-sky-500/30",
-    PHONE_SCREEN: "bg-purple-500/10 text-purple-400 border-purple-500/30",
     OA_RECEIVED:  "bg-cyan-500/10 text-cyan-400 border-cyan-500/30",
     INTERVIEW:    "bg-amber-500/10 text-amber-400 border-amber-500/30",
     OFFER:        "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",

@@ -5,7 +5,7 @@
 
 const express = require("express");
 const verifyToken = require("../middleware/verifyToken.js");
-const { validate, scoreSchema } = require("../middleware/validate.js");
+const { validate, scoreSchema, applicationIdParamsSchema } = require("../middleware/validate.js");
 const { scoreResume } = require("../controllers/ai.controller.js");
 
 const router = express.Router();
@@ -14,6 +14,6 @@ const router = express.Router();
 // STEP 4: Define POST /score/:id
 // Middleware chain: verifyToken, validate(scoreSchema), then scoreResume
 // Why "/score/:id"? When mounted at "/api/ai" in index.js, this becomes POST /api/ai/score/:id!
-router.post("/score/:id", verifyToken, validate(scoreSchema), scoreResume);
+router.post("/score/:id", verifyToken, validate(applicationIdParamsSchema, "params"), validate(scoreSchema), scoreResume);
 
 module.exports = router;

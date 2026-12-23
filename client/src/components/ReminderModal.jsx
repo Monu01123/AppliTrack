@@ -4,13 +4,16 @@
 // All state, API call, and logic are 100% unchanged.
 
 import React, { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { X, Bell, Calendar } from "lucide-react";
 import api from "../lib/api";
+import { remindersQueryKey } from "../lib/workspaceAgenda";
 
 export const ReminderModal = ({ isOpen, onClose, application }) => {
   const [daysFromNow, setDaysFromNow] = useState(5);
   const [loading, setLoading]         = useState(false);
   const [success, setSuccess]         = useState(false);
+  const queryClient = useQueryClient();
 
   if (!isOpen || !application) return null;
 
@@ -23,6 +26,7 @@ export const ReminderModal = ({ isOpen, onClose, application }) => {
         applicationId: application.id,
         daysFromNow: Number(daysFromNow),
       });
+      queryClient.invalidateQueries({ queryKey: remindersQueryKey });
       setSuccess(true);
       setTimeout(() => {
         setSuccess(false);

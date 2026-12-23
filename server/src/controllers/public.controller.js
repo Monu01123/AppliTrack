@@ -5,6 +5,7 @@
 
 const prisma = require("../lib/prisma");
 const { getCache, setCache } = require("../lib/redis");
+const { withPipelineStatus } = require("../lib/applications");
 
 // GET /api/public/profile/:slugOrId
 // Unauthenticated route for viewing a shareable public profile
@@ -15,7 +16,7 @@ const getPublicProfile = async (req, res, next) => {
     const cacheKey = `public:profile:${slugOrId}`;
     const cachedData = await getCache(cacheKey);
 
-    if (cachedData) {
+    if (cachedData && !cachedData.applications?.some((application) => application.status === "PHONE_SCREEN")) {
       return res.json({ ...cachedData, cached: true });
     }
 
@@ -47,7 +48,7 @@ const getPublicProfile = async (req, res, next) => {
     }
 
     // Fetch sanitized applications (NO notes, NO jdText, NO jdUrl)
-    const applications = await prisma.application.findMany({
+    const records = await prisma.application.findMany({
       where: { userId: user.id, deletedAt: null },
       orderBy: { appliedAt: "desc" },
       select: {
@@ -60,6 +61,7 @@ const getPublicProfile = async (req, res, next) => {
       },
     });
 
+    const applications = records.map(withPipelineStatus);
     const total = applications.length;
     const interviews = applications.filter((a) => a.status === "INTERVIEW").length;
     const offers = applications.filter((a) => a.status === "OFFER").length;

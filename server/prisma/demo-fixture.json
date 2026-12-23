@@ -1,0 +1,471 @@
+{
+  "name": "Avery Morgan",
+  "dailyTarget": 3,
+  "autofillProfile": {
+    "fullName": "Avery Morgan",
+    "location": "Bengaluru, India",
+    "portfolioUrl": "https://avery-morgan.example",
+    "summary": "Software engineer focused on accessible web products and well-tested APIs.",
+    "skills": [
+      "React",
+      "TypeScript",
+      "Node.js",
+      "PostgreSQL",
+      "Accessibility"
+    ],
+    "workExperience": [
+      {
+        "company": "Fernwood Digital",
+        "endDate": "Present",
+        "jobTitle": "Software Engineer",
+        "location": "Bengaluru",
+        "startDate": "July 2023",
+        "description": "Built reusable web features and monitored performance across customer dashboards."
+      }
+    ],
+    "education": [
+      {
+        "degree": "B.Tech",
+        "school": "Lakeview Institute of Technology",
+        "endDate": "May 2023",
+        "startDate": "August 2019",
+        "fieldOfStudy": "Computer Science"
+      }
+    ]
+  },
+  "applications": [
+    {
+      "company": "Aster Cloud",
+      "role": "Full-Stack Engineer",
+      "source": "Community",
+      "status": "INTERVIEW",
+      "customStageName": "Hackathon",
+      "tags": [
+        "Remote",
+        "Hackathon"
+      ],
+      "notes": "Demo the prototype and explain the data model. Keep an offline recording as a backup.",
+      "applied": [
+        -10,
+        "10:30"
+      ],
+      "history": [
+        {
+          "status": "OA_RECEIVED",
+          "date": [
+            -7,
+            "10:30"
+          ]
+        },
+        {
+          "status": "INTERVIEW",
+          "date": [
+            -3,
+            "10:30"
+          ]
+        },
+        {
+          "status": "INTERVIEW",
+          "customStageName": "Hackathon",
+          "date": [
+            0,
+            "11:30"
+          ]
+        }
+      ],
+      "rounds": [
+        {
+          "stageName": "Hackathon walkthrough",
+          "interviewer": "Product engineering team",
+          "notes": "Prepare a three-minute walkthrough and one slide on what you would build next.",
+          "passed": null,
+          "current": true,
+          "date": [
+            3,
+            "14:00"
+          ]
+        }
+      ]
+    },
+    {
+      "company": "Birchline Systems",
+      "role": "Backend Engineer",
+      "source": "Referral",
+      "status": "OFFER",
+      "tags": [
+        "Referral",
+        "Hybrid"
+      ],
+      "notes": "Review the role scope and growth path. Reply with any questions by Friday.",
+      "applied": [
+        -22,
+        "10:30"
+      ],
+      "history": [
+        {
+          "status": "OA_RECEIVED",
+          "date": [
+            -17,
+            "10:30"
+          ]
+        },
+        {
+          "status": "INTERVIEW",
+          "date": [
+            -13,
+            "10:30"
+          ]
+        },
+        {
+          "status": "OFFER",
+          "date": [
+            0,
+            "12:10"
+          ]
+        }
+      ],
+      "rounds": [
+        {
+          "stageName": "Systems design",
+          "notes": "Discussed event processing, retries, and monitoring.",
+          "passed": true,
+          "date": [
+            -8,
+            "16:00"
+          ]
+        }
+      ]
+    },
+    {
+      "company": "Cedar Finance",
+      "role": "Product Engineer",
+      "source": "Job board",
+      "status": "APPLIED",
+      "tags": [
+        "Remote"
+      ],
+      "applied": [
+        -3,
+        "10:30"
+      ],
+      "reminders": [
+        [
+          -1,
+          "11:00"
+        ]
+      ]
+    },
+    {
+      "company": "Cobalt Labs",
+      "role": "Frontend Engineer",
+      "source": "Employer site",
+      "status": "OA_RECEIVED",
+      "tags": [
+        "Hybrid"
+      ],
+      "notes": "Review testing and API error handling before the assessment.",
+      "applied": [
+        -6,
+        "10:30"
+      ],
+      "history": [
+        {
+          "status": "OA_RECEIVED",
+          "date": [
+            -1,
+            "10:30"
+          ]
+        }
+      ]
+    },
+    {
+      "company": "Evergreen Data",
+      "role": "Software Engineer",
+      "source": "Job board",
+      "status": "OA_RECEIVED",
+      "customStageName": "Take-home Exercise",
+      "tags": [
+        "Remote"
+      ],
+      "notes": "Timebox the take-home to two hours. Include assumptions and setup instructions.",
+      "applied": [
+        -4,
+        "10:30"
+      ],
+      "history": [
+        {
+          "status": "OA_RECEIVED",
+          "customStageName": "Take-home Exercise",
+          "date": [
+            0,
+            "09:45"
+          ]
+        }
+      ]
+    },
+    {
+      "company": "Fieldline Mobility",
+      "role": "Backend Developer",
+      "source": "Employer site",
+      "status": "OA_RECEIVED",
+      "tags": [
+        "Hybrid"
+      ],
+      "applied": [
+        -17,
+        "10:30"
+      ],
+      "history": [
+        {
+          "status": "OA_RECEIVED",
+          "date": [
+            -9,
+            "10:30"
+          ]
+        }
+      ]
+    },
+    {
+      "company": "HarborGrid",
+      "role": "Platform Engineer",
+      "source": "Employer site",
+      "status": "OFFER",
+      "tags": [
+        "Remote"
+      ],
+      "notes": "Compare on-call expectations and the learning budget.",
+      "applied": [
+        -19,
+        "10:30"
+      ],
+      "history": [
+        {
+          "status": "INTERVIEW",
+          "date": [
+            -14,
+            "10:30"
+          ]
+        },
+        {
+          "status": "OFFER",
+          "date": [
+            -4,
+            "10:30"
+          ]
+        }
+      ],
+      "rounds": [
+        {
+          "stageName": "Platform panel",
+          "passed": true,
+          "date": [
+            -12,
+            "11:00"
+          ]
+        }
+      ]
+    },
+    {
+      "company": "Juniper Works",
+      "role": "Software Engineer",
+      "source": "Job board",
+      "status": "APPLIED",
+      "tags": [
+        "Hybrid"
+      ],
+      "applied": [
+        0,
+        "10:15"
+      ]
+    },
+    {
+      "company": "Mapleline Digital",
+      "role": "UI Developer",
+      "source": "Job board",
+      "status": "REJECTED",
+      "applied": [
+        -16,
+        "10:30"
+      ],
+      "history": [
+        {
+          "status": "INTERVIEW",
+          "date": [
+            -10,
+            "10:30"
+          ]
+        },
+        {
+          "status": "REJECTED",
+          "date": [
+            -4,
+            "10:30"
+          ]
+        }
+      ],
+      "rounds": [
+        {
+          "stageName": "UI architecture",
+          "notes": "Review component testing and state boundaries for future interviews.",
+          "passed": false,
+          "date": [
+            -7,
+            "14:30"
+          ]
+        }
+      ]
+    },
+    {
+      "company": "Northstar Studio",
+      "role": "Frontend Engineer",
+      "source": "Referral",
+      "status": "INTERVIEW",
+      "customStageName": "Portfolio Review",
+      "tags": [
+        "Referral",
+        "Hybrid"
+      ],
+      "notes": "Prepare a walkthrough of the dashboard project, including accessibility decisions and how the team measured performance.",
+      "jdText": "Build accessible React and TypeScript interfaces for a collaboration product. Work with design and platform teams on shared components, automated testing, and performance.",
+      "applied": [
+        -13,
+        "10:30"
+      ],
+      "history": [
+        {
+          "status": "OA_RECEIVED",
+          "date": [
+            -10,
+            "10:30"
+          ]
+        },
+        {
+          "status": "INTERVIEW",
+          "date": [
+            -6,
+            "10:30"
+          ]
+        },
+        {
+          "status": "INTERVIEW",
+          "customStageName": "Portfolio Review",
+          "date": [
+            -2,
+            "10:30"
+          ]
+        }
+      ],
+      "rounds": [
+        {
+          "stageName": "Team introduction",
+          "interviewer": "Talent team",
+          "notes": "Discussed team structure and role scope.",
+          "passed": true,
+          "date": [
+            -6,
+            "11:00"
+          ]
+        },
+        {
+          "stageName": "Technical pairing",
+          "interviewer": "Frontend team",
+          "notes": "Built a searchable list and explained performance tradeoffs.",
+          "passed": true,
+          "date": [
+            -3,
+            "15:00"
+          ]
+        },
+        {
+          "stageName": "Portfolio review",
+          "interviewer": "Engineering lead",
+          "notes": "Bring two projects. Cover the original problem, design tradeoffs, and measurable results.",
+          "passed": null,
+          "current": true,
+          "date": [
+            1,
+            "10:30"
+          ]
+        }
+      ]
+    },
+    {
+      "company": "Orbit Harbor",
+      "role": "Junior Software Engineer",
+      "source": "Community",
+      "status": "APPLIED",
+      "tags": [
+        "Remote"
+      ],
+      "applied": [
+        -1,
+        "10:30"
+      ]
+    },
+    {
+      "company": "Riverlight Health",
+      "role": "UI Engineer",
+      "source": "Referral",
+      "status": "APPLIED",
+      "tags": [
+        "Referral"
+      ],
+      "applied": [
+        -5,
+        "10:30"
+      ],
+      "reminders": [
+        [
+          0,
+          "09:00"
+        ]
+      ]
+    },
+    {
+      "company": "Summit Thread",
+      "role": "Product Engineer",
+      "source": "Employer site",
+      "status": "APPLIED",
+      "tags": [
+        "Hybrid"
+      ],
+      "applied": [
+        -2,
+        "10:30"
+      ]
+    },
+    {
+      "company": "Sunbeam Analytics",
+      "role": "Software Engineer",
+      "source": "Job board",
+      "status": "GHOSTED",
+      "applied": [
+        -24,
+        "10:30"
+      ],
+      "history": [
+        {
+          "status": "GHOSTED",
+          "date": [
+            -8,
+            "10:30"
+          ]
+        }
+      ]
+    },
+    {
+      "company": "Vela Commerce",
+      "role": "Frontend Developer",
+      "source": "Job board",
+      "status": "APPLIED",
+      "tags": [
+        "Remote"
+      ],
+      "notes": "Send a brief check-in about the application timeline.",
+      "applied": [
+        -12,
+        "10:30"
+      ]
+    }
+  ]
+}

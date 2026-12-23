@@ -33,20 +33,25 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
+    if (!originalRequest) return Promise.reject(error);
+    const isPublicAuthRequest = [
+      "/auth/login",
+      "/auth/register",
+      "/auth/google",
+      "/auth/resend-verification",
+    ].some((path) => originalRequest.url?.includes(path));
+
     // Don't retry refresh endpoint itself to avoid infinite loop
     if (originalRequest.url?.includes("/auth/refresh")) {
       currentAccessToken = null;
       localStorage.removeItem("hireiq_token");
       localStorage.removeItem("hireiq_user");
       window.dispatchEvent(new Event("auth:unauthorized"));
-      if (typeof window !== "undefined" && window.location.pathname !== "/auth" && !window.location.pathname.startsWith("/p/")) {
-        window.location.href = "/auth";
-      }
       return Promise.reject(error);
     }
 
     // If error is 401 and we haven't already retried this exact request
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (error.response?.status === 401 && !originalRequest._retry && !isPublicAuthRequest) {
       originalRequest._retry = true;
       try {
         const { data } = await axios.post(
@@ -62,9 +67,6 @@ api.interceptors.response.use(
         localStorage.removeItem("hireiq_token");
         localStorage.removeItem("hireiq_user");
         window.dispatchEvent(new Event("auth:unauthorized"));
-        if (typeof window !== "undefined" && window.location.pathname !== "/auth" && !window.location.pathname.startsWith("/p/")) {
-          window.location.href = "/auth";
-        }
         return Promise.reject(refreshError);
       }
     }

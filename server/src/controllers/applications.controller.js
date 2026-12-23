@@ -2,6 +2,7 @@
 
 const prisma = require("../lib/prisma");
 const { delCache } = require("../lib/redis");
+const { interviewStageOrder, interviewPipelineStatuses, withPipelineStatus, lockApplication } = require("../lib/applications");
 
 // ─── GET ALL APPLICATIONS ─────────────────────────────────────────────────────
 // GET /api/applications?status=APPLIED&sort=appliedAt&order=desc&page=1&limit=10
@@ -26,7 +27,7 @@ const getApplications = async (req, res, next) => {
     const where = {
       userId: req.userId,
       deletedAt: null,
-      ...(status && { status }), // spread only if status exists
+      ...(status && { status: status === "INTERVIEW" ? { in: interviewPipelineStatuses } : status }),
       ...(tag && { tags: { has: tag } }),
       // 💡 { ...( condition && { key: value } ) } is a common JS pattern
       //    if condition is falsy, it spreads nothing; if truthy, adds the key
@@ -48,7 +49,7 @@ const getApplications = async (req, res, next) => {
         take: safeLimit,
         include: {
           stages: {
-            orderBy: { roundOrder: "asc" },
+            orderBy: interviewStageOrder,
           },
           // Only return id + label — NOT extractedText (performance!)
           resume: { select: { id: true, label: true } },
@@ -58,12 +59,77 @@ const getApplications = async (req, res, next) => {
     ]);
 
     res.json({
-      data: applications,
+      data: applications.map(withPipelineStatus),
       total,
       page: safePage,
       limit: safeLimit,
       totalPages: Math.ceil(total / safeLimit),
     });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getApplicationAgenda = async (req, res, next) => {
+  try {
+    const applications = await prisma.application.findMany({
+      where: { userId: req.userId, deletedAt: null },
+      select: {
+        id: true, company: true, role: true, status: true, customStageName: true, appliedAt: true, interviewDate: true,
+        stages: {
+          where: { interviewDate: { not: null } },
+          select: { id: true, stageName: true, interviewDate: true, passed: true },
+          orderBy: interviewStageOrder,
+        },
+        statusHistory: {
+          where: { occurredAt: { not: null } },
+          select: { occurredAt: true },
+          orderBy: { occurredAt: "desc" },
+          take: 1,
+        },
+      },
+    });
+    res.json(applications.map(({ statusHistory, ...application }) => ({
+      ...withPipelineStatus(application),
+      lastStageAt: statusHistory[0]?.occurredAt ?? application.appliedAt,
+    })));
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getRecentApplicationActivity = async (req, res, next) => {
+  try {
+    const limit = 5;
+    const activeApplication = { userId: req.userId, deletedAt: null };
+    const jobFields = { id: true, company: true, role: true };
+    const [applications, stageEvents] = await Promise.all([
+      prisma.application.findMany({
+        where: activeApplication,
+        select: { ...jobFields, appliedAt: true, status: true, customStageName: true },
+        orderBy: [{ appliedAt: "desc" }, { id: "desc" }],
+        take: limit,
+      }),
+      prisma.applicationStatusEvent.findMany({
+        where: { application: activeApplication, occurredAt: { not: null } },
+        select: { id: true, occurredAt: true, status: true, customStageName: true, application: { select: jobFields } },
+        orderBy: [{ occurredAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+        take: limit,
+      }),
+    ]);
+
+    const activity = [
+      ...stageEvents.map(({ application, ...event }) => ({ ...event, application, type: "stage" })),
+      ...applications.map(({ appliedAt, status, customStageName, ...application }) => ({
+        id: `applied-${application.id}`,
+        application,
+        type: "applied",
+        occurredAt: appliedAt,
+        status,
+        customStageName,
+      })),
+    ];
+    res.json(activity.sort((a, b) => b.occurredAt - a.occurredAt).slice(0, limit).map(withPipelineStatus));
   } catch (err) {
     next(err);
   }
@@ -75,14 +141,38 @@ const getApplications = async (req, res, next) => {
 const createApplication = async (req, res, next) => {
   try {
     // Zod already validated req.body, so we trust these values
-    const { company, role, status, jdUrl, jdText, notes, tags, interviewDate, resumeId } = req.body;
+    const {
+      company, role, source, status = "APPLIED", customStageName = null, jdUrl, jdText, notes, tags, interviewDate, resumeId,
+      appliedAt: appliedAtInput, statusChangedAt,
+    } = req.body;
+    const now = new Date();
+    const appliedAt = appliedAtInput ? new Date(appliedAtInput) : now;
+    const occurredAt = statusChangedAt ? new Date(statusChangedAt) : now;
+    const hasStage = status !== "APPLIED" || customStageName !== null;
+    if (hasStage && occurredAt < appliedAt) {
+      return res.status(400).json({ error: "The stage date must be on or after the applied date." });
+    }
+
+    if (resumeId) {
+      const resume = await prisma.resume.findFirst({
+        where: { id: resumeId, userId: req.userId },
+        select: { id: true },
+      });
+      if (!resume) {
+        return res.status(404).json({ error: "Resume not found." });
+      }
+    }
 
     const application = await prisma.application.create({
       data: {
         userId: req.userId,
         company,
         role,
+        source: source || null,
         status,
+        customStageName,
+        appliedAt,
+        ...(hasStage && { statusHistory: { create: { status, customStageName, occurredAt } } }),
         jdUrl,
         jdText,
         notes,
@@ -99,7 +189,7 @@ const createApplication = async (req, res, next) => {
     // Invalidate analytics cache
     await delCache(`analytics:summary:${req.userId}`);
 
-    res.status(201).json(application); // 201 Created
+    res.status(201).json(withPipelineStatus(application)); // 201 Created
   } catch (err) {
     next(err);
   }
@@ -121,7 +211,11 @@ const getApplication = async (req, res, next) => {
           orderBy: { createdAt: "desc" },
         },
         stages: {
-          orderBy: { roundOrder: "asc" },
+          orderBy: interviewStageOrder,
+        },
+        statusHistory: {
+          select: { id: true, status: true, customStageName: true, occurredAt: true },
+          orderBy: [{ occurredAt: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }, { id: "asc" }],
         },
         resume: { select: { id: true, label: true } },
       },
@@ -131,7 +225,7 @@ const getApplication = async (req, res, next) => {
       return res.status(404).json({ error: "Application not found" });
     }
 
-    res.json(application);
+    res.json(withPipelineStatus(application));
   } catch (err) {
     next(err);
   }
@@ -146,17 +240,7 @@ const updateApplication = async (req, res, next) => {
   try {
     const { id } = req.params;
 
-    // First check the application exists and belongs to this user
-    // Without this, someone could send PATCH /applications/other-users-id
-    const existing = await prisma.application.findFirst({
-      where: { id, userId: req.userId, deletedAt: null },
-    });
-
-    if (!existing) {
-      return res.status(404).json({ error: "Application not found" });
-    }
-
-    const updateData = { ...req.body };
+    const { statusChangedAt, appliedAt: appliedAtInput, status: requestedStatus, customStageName: requestedStageName, ...updateData } = req.body;
     if (updateData.interviewDate !== undefined) {
       updateData.interviewDate = updateData.interviewDate
         ? new Date(updateData.interviewDate)
@@ -164,17 +248,97 @@ const updateApplication = async (req, res, next) => {
     }
     // Allow explicitly unlinking a resume by passing resumeId: null
     if (updateData.resumeId === "") updateData.resumeId = null;
+    if (updateData.source === "") updateData.source = null;
+    const result = await prisma.$transaction(async (tx) => {
+      const existing = await lockApplication(tx, id, req.userId);
+      if (!existing) return { httpStatus: 404, error: "Application not found" };
 
-    const updated = await prisma.application.update({
-      where: { id },
-      data: updateData,
-      include: { resume: { select: { id: true, label: true } } },
+      if (updateData.resumeId) {
+        const resume = await tx.resume.findFirst({
+          where: { id: updateData.resumeId, userId: req.userId },
+          select: { id: true },
+        });
+        if (!resume) return { httpStatus: 404, error: "Resume not found." };
+      }
+
+      const status = requestedStatus ?? existing.status;
+      const customStageName = requestedStageName === undefined
+        ? (status === existing.status ? existing.customStageName : null)
+        : requestedStageName;
+      const stageChanged = status !== existing.status || customStageName !== existing.customStageName;
+      const appliedAt = appliedAtInput ? new Date(appliedAtInput) : existing.appliedAt;
+      const occurredAt = statusChangedAt ? new Date(statusChangedAt) : new Date();
+
+      if (appliedAtInput || stageChanged) {
+        const { _min, _max } = await tx.applicationStatusEvent.aggregate({
+          where: { applicationId: id },
+          _min: { occurredAt: true },
+          _max: { occurredAt: true },
+        });
+        if (appliedAtInput && _min.occurredAt && appliedAt > _min.occurredAt) {
+          return { httpStatus: 400, error: "The applied date must be on or before the first recorded stage." };
+        }
+        if (stageChanged && (occurredAt < appliedAt || (_max.occurredAt && occurredAt < _max.occurredAt))) {
+          return { httpStatus: 400, error: "Choose a stage date on or after the applied date and the latest recorded stage." };
+        }
+      }
+
+      const application = await tx.application.update({
+        where: { id },
+        data: {
+          ...updateData,
+          ...(appliedAtInput && { appliedAt }),
+          ...(stageChanged && {
+            status,
+            customStageName,
+            statusHistory: { create: { status, customStageName, occurredAt } },
+          }),
+        },
+        include: { resume: { select: { id: true, label: true } } },
+      });
+      return { application };
     });
+    if (result.error) return res.status(result.httpStatus).json({ error: result.error });
 
     // Invalidate analytics cache
     await delCache(`analytics:summary:${req.userId}`);
 
-    res.json(updated);
+    res.json(withPipelineStatus(result.application));
+  } catch (err) {
+    next(err);
+  }
+};
+
+const recordPastStatus = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { status, customStageName = null, occurredAt: occurredAtInput } = req.body;
+    const occurredAt = new Date(occurredAtInput);
+    const result = await prisma.$transaction(async (tx) => {
+      const application = await lockApplication(tx, id, req.userId);
+      if (!application) return { httpStatus: 404, error: "Application not found" };
+      if (occurredAt < application.appliedAt) {
+        return { httpStatus: 400, error: "The stage date must be on or after the applied date." };
+      }
+
+      const matchingStage = await tx.applicationStatusEvent.findFirst({
+        where: { applicationId: id, status, customStageName, occurredAt },
+      });
+      if (matchingStage) return { event: matchingStage, httpStatus: 200 };
+
+      const undatedStage = await tx.applicationStatusEvent.findFirst({
+        where: { applicationId: id, status, customStageName, occurredAt: null },
+      });
+      if (undatedStage) {
+        const event = await tx.applicationStatusEvent.update({ where: { id: undatedStage.id }, data: { occurredAt } });
+        return { event, httpStatus: 200 };
+      }
+
+      const event = await tx.applicationStatusEvent.create({ data: { applicationId: id, status, customStageName, occurredAt } });
+      return { event, httpStatus: 201 };
+    });
+    if (result.error) return res.status(result.httpStatus).json({ error: result.error });
+    res.status(result.httpStatus).json(result.event);
   } catch (err) {
     next(err);
   }
@@ -227,7 +391,7 @@ const exportApplications = async (req, res, next) => {
     }
 
     // CSV format
-    const headers = ["ID", "Company", "Role", "Status", "Applied At", "Interview Date", "Tags", "Notes", "Job Description URL"];
+    const headers = ["ID", "Company", "Role", "Status", "Applied At", "Interview Date", "Tags", "Notes", "Job Description URL", "Custom Stage", "Source"];
     const escapeCsv = (val) => {
       if (val === null || val === undefined) return '""';
       const str = Array.isArray(val) ? val.join("; ") : String(val);
@@ -244,6 +408,8 @@ const exportApplications = async (req, res, next) => {
       escapeCsv(app.tags),
       escapeCsv(app.notes),
       escapeCsv(app.jdUrl),
+      escapeCsv(app.customStageName && /^[=+\-@\t\r\n]/.test(app.customStageName) ? `'${app.customStageName}` : app.customStageName),
+      escapeCsv(app.source && /^[=+\-@\t\r\n]/.test(app.source) ? `'${app.source}` : app.source),
     ].join(","));
 
     const csvContent = [headers.join(","), ...rows].join("\n");
@@ -258,9 +424,12 @@ const exportApplications = async (req, res, next) => {
 
 module.exports = {
   getApplications,
+  getApplicationAgenda,
+  getRecentApplicationActivity,
   createApplication,
   getApplication,
   updateApplication,
+  recordPastStatus,
   deleteApplication,
   exportApplications,
 };

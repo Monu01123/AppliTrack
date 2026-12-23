@@ -16,6 +16,13 @@ const errorHandler = (err, req, res, next) => {
   if (err.code === "P2025") {
     return res.status(404).json({ error: "Requested resource not found." });
   }
+  if (err.name === "MulterError") {
+    const statusCode = err.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+    const message = err.code === "LIMIT_FILE_SIZE"
+      ? "Resume files must be 10 MB or smaller."
+      : "Resume upload was invalid.";
+    return res.status(statusCode).json({ error: message });
+  }
 
   // If a statusCode was attached to the error object, use it — otherwise 500
   const statusCode = err.statusCode || err.status || 500;

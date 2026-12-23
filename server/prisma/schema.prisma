@@ -38,116 +38,158 @@ enum Status {
 // Each field = one column in that table.
 
 model User {
-  id           String        @id @default(cuid())  // cuid = unique ID like "clx4k2..."
-  name         String
-  email        String        @unique               // @unique = no two users share an email
-  password     String?                             // optional for Google users
-  googleId     String?       @unique               // linking Google accounts
-  
+  id       String  @id @default(cuid()) // cuid = unique ID like "clx4k2..."
+  name     String
+  email    String  @unique // @unique = no two users share an email
+  password String? // optional for Google users
+  googleId String? @unique // linking Google accounts
+
   // Email Verification
-  isVerified        Boolean  @default(false)
-  verificationToken String?
-  reminderOn           Boolean       @default(true)
-  reminderDays         Int           @default(7)
-  publicProfileEnabled Boolean       @default(false)
-  profileSlug          String?       @unique
-  dailyTarget          Int           @default(3)
-  tokenVersion         Int           @default(0)
-  createdAt            DateTime      @default(now())
+  isVerified           Boolean  @default(false)
+  verificationToken    String?
+  reminderOn           Boolean  @default(true)
+  reminderDays         Int      @default(7)
+  publicProfileEnabled Boolean  @default(false)
+  profileSlug          String?  @unique
+  dailyTarget          Int      @default(3)
+  tokenVersion         Int      @default(0)
+  createdAt            DateTime @default(now())
 
   // Relations — these are NOT columns in the DB.
   // They tell Prisma "a User has many Applications and many Reminders"
   // so you can do: prisma.user.findUnique({ include: { applications: true } })
-  applications Application[]
-  reminders    Reminder[]
-  resumes      Resume[]
+  applications    Application[]
+  reminders       Reminder[]
+  resumes         Resume[]
+  autofillProfile AutofillProfile?
+}
+
+model AutofillProfile {
+  id                  String   @id @default(cuid())
+  userId              String   @unique
+  fullName            String   @default("")
+  phone               String   @default("")
+  location            String   @default("")
+  linkedInUrl         String   @default("")
+  portfolioUrl        String   @default("")
+  summary             String   @default("")
+  skills              String[] @default([])
+  workAuthorization   String   @default("")
+  requiresSponsorship Boolean?
+  workExperience      Json     @default("[]")
+  education           Json     @default("[]")
+  updatedAt           DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([updatedAt])
 }
 
 model Application {
-  id         String      @id @default(cuid())
-  userId     String                             // Foreign key — links to User.id
-  company    String
-  role       String
-  status     Status      @default(APPLIED)      // Uses the enum above
-  jdUrl      String?                            // ? means optional (nullable)
-  jdText     String?
-  notes      String?
-  tags          String[]    @default([])
-  interviewDate DateTime?                       // Scheduled interview date/time
-  deletedAt     DateTime?                       // Soft delete — null means NOT deleted
-  appliedAt  DateTime    @default(now())
-  updatedAt  DateTime    @updatedAt             // @updatedAt = auto-updated on every save
+  id            String    @id @default(cuid())
+  userId        String // Foreign key — links to User.id
+  company       String
+  role          String
+  source        String?
+  status        Status    @default(APPLIED) // Uses the enum above
+  customStageName String?
+  currentInterviewStageId String? @unique
+  jdUrl         String? // ? means optional (nullable)
+  jdText        String?
+  notes         String?
+  tags          String[]  @default([])
+  interviewDate DateTime? // Scheduled interview date/time
+  deletedAt     DateTime? // Soft delete — null means NOT deleted
+  appliedAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt // @updatedAt = auto-updated on every save
 
   // Relations
-  user       User               @relation(fields: [userId], references: [id])
-  resumeId   String?                            // Foreign key — links to Resume.id
-  resume     Resume?            @relation(fields: [resumeId], references: [id])
-  reminders  Reminder[]
-  aiScores   AiScore[]
-  stages     ApplicationStage[]
+  user      User               @relation(fields: [userId], references: [id])
+  resumeId  String? // Foreign key — links to Resume.id
+  resume    Resume?            @relation(fields: [resumeId], references: [id])
+  reminders Reminder[]
+  aiScores  AiScore[]
+  stages    ApplicationStage[] @relation("ApplicationInterviewStages")
+  currentInterviewStage ApplicationStage? @relation("CurrentInterviewStage", fields: [currentInterviewStageId], references: [id], onDelete: SetNull)
+  statusHistory ApplicationStatusEvent[]
 
   @@index([userId, deletedAt])
   @@index([userId, status])
   @@index([appliedAt])
 }
 
-model ApplicationStage {
-  id            String      @id @default(cuid())
+model ApplicationStatusEvent {
+  id            String    @id @default(cuid())
   applicationId String
-  stageName     String      // e.g. "Recruiter Screen", "Technical Round", "System Design", "HM Round"
-  interviewDate DateTime?   // Scheduled date/time of this specific round
-  interviewer   String?     // Name or title of interviewer
-  notes         String?     // Round-specific feedback / prep notes
-  passed        Boolean?    // null = pending/in-progress, true = passed, false = failed
-  roundOrder    Int         @default(1)
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
+  status        Status
+  customStageName String?
+  occurredAt    DateTime?
+  createdAt     DateTime  @default(now())
 
-  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, occurredAt, createdAt])
+}
+
+model ApplicationStage {
+  id            String    @id @default(cuid())
+  applicationId String
+  stageName     String // e.g. "Recruiter Screen", "Technical Round", "System Design", "HM Round"
+  interviewDate DateTime? // Scheduled date/time of this specific round
+  interviewer   String? // Name or title of interviewer
+  notes         String? // Round-specific feedback / prep notes
+  passed        Boolean? // null = pending/in-progress, true = passed, false = failed
+  roundOrder    Int       @default(1)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  application Application @relation("ApplicationInterviewStages", fields: [applicationId], references: [id], onDelete: Cascade)
+  currentFor Application? @relation("CurrentInterviewStage")
 
   @@index([applicationId, roundOrder])
 }
 
 model AiScore {
-  id            String      @id @default(cuid())
+  id            String   @id @default(cuid())
   applicationId String
   score         Int
-  matched       String[]    // String[] = PostgreSQL text array (list of matched keywords)
+  matched       String[] // String[] = PostgreSQL text array (list of matched keywords)
   missing       String[]
   suggestions   String[]
-  createdAt     DateTime    @default(now())
+  createdAt     DateTime @default(now())
 
-  application   Application @relation(fields: [applicationId], references: [id])
+  application Application @relation(fields: [applicationId], references: [id])
 
   @@index([applicationId])
 }
 
 model Reminder {
-  id            String      @id @default(cuid())
+  id            String   @id @default(cuid())
   userId        String
   applicationId String
   sendAt        DateTime
-  sent          Boolean     @default(false)
+  sent          Boolean  @default(false)
+  completedAt   DateTime?
 
-  user          User        @relation(fields: [userId], references: [id])
-  application   Application @relation(fields: [applicationId], references: [id])
+  user        User        @relation(fields: [userId], references: [id])
+  application Application @relation(fields: [applicationId], references: [id])
 
   @@index([sent, sendAt])
   @@index([applicationId, sent])
 }
 
 model Resume {
-  id            String        @id @default(cuid())
+  id            String   @id @default(cuid())
   userId        String
-  label         String        // e.g. "Fullstack v1"
-  fileUrl       String        // S3 URL of the uploaded PDF/DOCX
-  fileKey       String        // S3 object key (needed to delete the file)
-  extractedText String        // Plain text extracted from the file — used by AI scoring
-  mimeType      String        @default("application/pdf")
-  createdAt     DateTime      @default(now())
+  label         String // e.g. "Fullstack v1"
+  fileUrl       String // S3 URL of the uploaded PDF/DOCX
+  fileKey       String // S3 object key (needed to delete the file)
+  extractedText String // Plain text extracted from the file — used by AI scoring
+  mimeType      String   @default("application/pdf")
+  createdAt     DateTime @default(now())
 
-  user          User          @relation(fields: [userId], references: [id])
-  applications  Application[] // Back-relation — which applications used this resume
+  user         User          @relation(fields: [userId], references: [id])
+  applications Application[] // Back-relation — which applications used this resume
 
   @@index([userId, createdAt])
 }

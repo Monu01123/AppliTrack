@@ -1,0 +1,6 @@
+BEGIN;
+
+ALTER TABLE "Application" ADD COLUMN "source" TEXT;
+ALTER TABLE "Reminder" ADD COLUMN "completedAt" TIMESTAMP(3);
+
+COMMIT;

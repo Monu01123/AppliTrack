@@ -14,6 +14,7 @@ const prisma = require("../lib/prisma");
 
 const BUCKET = process.env.AWS_S3_BUCKET;
 const REGION = process.env.AWS_REGION || "ap-south-1";
+const MAX_RESUMES = 5;
 
 // ─── MULTER CONFIG ─────────────────────────────────────────────────────────────
 // Store files in memory (Buffer) — we stream them straight to S3, never to disk.
@@ -36,7 +37,9 @@ const upload = multer({
     ) {
       cb(null, true);
     } else {
-      cb(new Error("Only PDF and DOCX files are allowed."), false);
+      const error = new Error("Only PDF and DOCX files are allowed.");
+      error.statusCode = 400;
+      cb(error, false);
     }
   },
 });
@@ -83,6 +86,7 @@ const getResumes = async (req, res, next) => {
         fileUrl: true,
         mimeType: true,
         createdAt: true,
+        _count: { select: { applications: true } },
       },
     });
     res.json(resumes);
@@ -101,8 +105,15 @@ const uploadResume = async (req, res, next) => {
       return res.status(400).json({ error: "No file provided. Please attach a PDF or DOCX file." });
     }
     const { label } = req.body;
-    if (!label || !label.trim()) {
-      return res.status(400).json({ error: "A resume label is required." });
+    if (!label || !label.trim() || label.trim().length > 80) {
+      return res.status(400).json({ error: "A resume label is required and must be 80 characters or fewer." });
+    }
+
+    const resumeCount = await prisma.resume.count({ where: { userId: req.userId } });
+    if (resumeCount >= MAX_RESUMES) {
+      return res.status(409).json({
+        error: `Your resume library is full. Delete a resume before adding another (maximum ${MAX_RESUMES}).`,
+      });
     }
 
     // 1. Extract plain text from the file buffer for AI scoring
@@ -131,7 +142,9 @@ const uploadResume = async (req, res, next) => {
       })
     );
 
-    const fileUrl = `https://${BUCKET}.s3.${REGION}.amazonaws.com/${fileKey}`;
+    const fileUrl = process.env.AWS_S3_ENDPOINT
+      ? `${process.env.AWS_S3_ENDPOINT.replace(/\/+$/, "")}/${BUCKET}/${fileKey.split("/").map(encodeURIComponent).join("/")}`
+      : `https://${BUCKET}.s3.${REGION}.amazonaws.com/${fileKey}`;
 
     // 4. Save resume metadata + extracted text to database
     const resume = await prisma.resume.create({

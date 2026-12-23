@@ -8,13 +8,14 @@ const router = express.Router();
 
 const verifyToken = require("../middleware/verifyToken.js")
 
-const { validate, reminderSchema } = require("../middleware/validate.js")
+const { validate, reminderSchema, reminderActionSchema } = require("../middleware/validate.js")
 
 
-const { createReminder, getReminders, deleteReminder } = require("../controllers/reminders.controller.js");
+const { createReminder, getReminders, updateReminder, deleteReminder } = require("../controllers/reminders.controller.js");
 
 router.post("/", verifyToken, validate(reminderSchema), createReminder);
 router.get("/", verifyToken, getReminders);
+router.patch("/:id", verifyToken, validate(reminderActionSchema), updateReminder);
 router.delete("/:id", verifyToken, deleteReminder);
 
 module.exports = router;

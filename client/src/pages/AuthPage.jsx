@@ -1,14 +1,13 @@
 // src/pages/AuthPage.jsx
 //
-// Editorial Corkboard Desk — Award-Winning Sign In & Create Account Showcase.
-// All authentication logic, form fields, state, and validation 100% unchanged.
+// HireIQ sign-in and account registration.
 
 import React, { useState, useEffect } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { GoogleLogin } from "@react-oauth/google";
 import { useAuth } from "../context/AuthContext";
 import api from "../lib/api";
-import { ArrowRight, Mail, Lock, User, AlertCircle, Sparkles, CheckCircle2, Briefcase } from "lucide-react";
+import { ArrowRight, Mail, Lock, User, AlertCircle, CheckCircle2 } from "lucide-react";
 
 // Tiny SVG push-pin icon
 const PushPin = ({ color = "#B23A2F" }) => (
@@ -20,20 +19,14 @@ const PushPin = ({ color = "#B23A2F" }) => (
 );
 
 export const AuthPage = () => {
-  const [searchParams] = useSearchParams();
-  const [isLogin, setIsLogin] = useState(true);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const verified = searchParams.get("verified") === "true";
+  const isLogin = verified || searchParams.get("mode") !== "signup";
   const [name, setName]         = useState("");
   const [email, setEmail]       = useState("");
   const [password, setPassword] = useState("");
   const [error, setError]       = useState("");
-  const [successMsg, setSuccessMsg] = useState("");
-
-  useEffect(() => {
-    if (searchParams.get("verified") === "true") {
-      setSuccessMsg("Email verified! You can now log in.");
-      setIsLogin(true);
-    }
-  }, [searchParams]);
+  const successMsg = verified ? "Email verified! You can now log in." : "";
 
   const [errorCode, setErrorCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -96,7 +89,13 @@ export const AuthPage = () => {
   };
 
   const switchMode = (toLogin) => {
-    setIsLogin(toLogin);
+    const next = new URLSearchParams(searchParams);
+    if (toLogin) next.delete("mode");
+    else {
+      next.delete("verified");
+      next.set("mode", "signup");
+    }
+    setSearchParams(next, { replace: true });
     setError("");
     setErrorCode("");
     setResendStatus("");
@@ -117,7 +116,7 @@ export const AuthPage = () => {
           maxWidth: 1060,
           width: "100%",
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))",
           gap: "3rem",
           alignItems: "center",
         }}
@@ -125,7 +124,7 @@ export const AuthPage = () => {
         {/* ── Left Column: Editorial Corkboard Showcase ── */}
         <div style={{ paddingRight: "0.5rem" }}>
           {/* Brand mark */}
-          <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1.25rem" }}>
+          <Link to="/" aria-label="HireIQ home" style={{ display: "inline-flex", alignItems: "center", gap: "0.6rem", marginBottom: "1.25rem", textDecoration: "none" }}>
             <PushPin color="#B23A2F" />
             <span
               style={{
@@ -141,7 +140,7 @@ export const AuthPage = () => {
             <span className="tape-label" style={{ marginLeft: "0.4rem", fontSize: "0.58rem" }}>
               AI JOB DESK
             </span>
-          </div>
+          </Link>
 
           {/* Hero Headline */}
           <h1

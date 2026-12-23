@@ -4,65 +4,68 @@
 // Users can attach a resume PDF/DOCX directly in this form.
 
 import React, { useState, useEffect, useRef } from "react";
-import { X, Briefcase, Building2, FileText, Upload, Loader2, Download, Trash2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { X, Briefcase, Building2, FileText, Loader2, Download } from "lucide-react";
 import { InterviewStagesTimeline } from "./InterviewStagesTimeline";
+import { ApplicationStatusTimeline } from "./ApplicationStatusTimeline";
 import api from "../lib/api";
-
-const STATUS_OPTIONS = [
-  { value: "APPLIED",      label: "Applied"      },
-  { value: "PHONE_SCREEN", label: "Phone Screen" },
-  { value: "OA_RECEIVED",  label: "OA Received"  },
-  { value: "INTERVIEW",    label: "Interview"    },
-  { value: "OFFER",        label: "Offer"        },
-  { value: "REJECTED",     label: "Rejected"     },
-  { value: "GHOSTED",      label: "Ghosted"      },
-];
+import { APPLICATION_STATUS_OPTIONS, localDateInput, localDateTimeInput, stageTimestamp } from "../lib/applicationDates";
 
 const SUGGESTED_TAGS = ["Referral", "Cold Apply", "Dream Company", "Startup", "Remote"];
 
 export const ApplicationModal = ({ isOpen, onClose, onSave, initialData = null }) => {
   const [company, setCompany]         = useState("");
+  const [source, setSource]           = useState("");
   const [role, setRole]               = useState("");
   const [status, setStatus]           = useState("APPLIED");
+  const [customStageName, setCustomStageName] = useState(null);
+  const [appliedDay, setAppliedDay] = useState("");
+  const [statusDay, setStatusDay] = useState("");
   const [jdText, setJdText]           = useState("");
   const [notes, setNotes]             = useState("");
   const [tags, setTags]               = useState([]);
   const [tagInput, setTagInput]       = useState("");
   const [interviewDate, setInterviewDate] = useState("");
 
-  // Resume state — user can upload a new file OR keep the existing one
-  const [resumeFile, setResumeFile]         = useState(null);  // new file to upload
-  const [existingResume, setExistingResume] = useState(null);  // already linked resume { id, label }
+  const [resumes, setResumes] = useState([]);
+  const [resumesLoading, setResumesLoading] = useState(false);
+  const [resumeLoadError, setResumeLoadError] = useState("");
+  const [selectedResumeId, setSelectedResumeId] = useState("");
+  const [resumeFile, setResumeFile] = useState(null);
+  const [resumeLabel, setResumeLabel] = useState("");
   const [uploadingResume, setUploadingResume] = useState(false);
   const [downloadingResume, setDownloadingResume] = useState(false);
 
   const [submitting, setSubmitting]   = useState(false);
   const [formError, setFormError]     = useState("");
   const fileInputRef = useRef(null);
+  const queryClient = useQueryClient();
+  const today = localDateInput();
+  const stageName = customStageName?.trim() ?? null;
+  const stageChanged = status !== (initialData?.status || "APPLIED")
+    || stageName !== (initialData?.customStageName ?? null);
+  const selectedResume = resumes.find((resume) => resume.id === selectedResumeId)
+    || (initialData?.resume?.id === selectedResumeId ? initialData.resume : null);
 
   const handleDownloadResume = async (e) => {
     e.stopPropagation();
-    if (!existingResume?.id) return;
+    if (!selectedResume?.id) return;
     setDownloadingResume(true);
     try {
-      const res = await api.get(`/resumes/${existingResume.id}/download`);
+      const res = await api.get(`/resumes/${selectedResume.id}/download`);
       window.open(res.data.url, "_blank");
     } catch (err) {
-      setFormError("Failed to download resume. Please try again.");
+      setFormError(err.response?.data?.error || "Failed to download resume. Please try again.");
     } finally {
       setDownloadingResume(false);
     }
   };
 
-  const formatDateTimeLocal = (iso) => {
-    if (!iso) return "";
-    const d = new Date(iso);
-    if (isNaN(d)) return "";
-    const pad = (n) => String(n).padStart(2, "0");
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  };
-
   useEffect(() => {
+    setAppliedDay(initialData?.appliedAt ? localDateInput(initialData.appliedAt) : localDateInput());
+    setStatusDay(localDateInput());
+    setCustomStageName(initialData?.customStageName ?? null);
+    setSource(initialData?.source ?? "");
     if (initialData) {
       setCompany(initialData.company || "");
       setRole(initialData.role || "");
@@ -70,17 +73,37 @@ export const ApplicationModal = ({ isOpen, onClose, onSave, initialData = null }
       setJdText(initialData.jdText || "");
       setNotes(initialData.notes || "");
       setTags(initialData.tags || []);
-      setInterviewDate(formatDateTimeLocal(initialData.interviewDate));
-      setExistingResume(initialData.resume || null);
+      setInterviewDate(localDateTimeInput(initialData.interviewDate));
+      setSelectedResumeId(initialData.resume?.id || "");
     } else {
       setCompany(""); setRole(""); setStatus("APPLIED");
       setJdText(""); setNotes(""); setTags([]); setInterviewDate("");
-      setExistingResume(null);
+      setSelectedResumeId("");
     }
     setResumeFile(null);
+    setResumeLabel("");
     setTagInput(""); setFormError("");
     if (fileInputRef.current) fileInputRef.current.value = "";
   }, [initialData, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    let active = true;
+    const loadResumes = async () => {
+      setResumesLoading(true);
+      setResumeLoadError("");
+      try {
+        const { data } = await api.get("/resumes");
+        if (active) setResumes(Array.isArray(data) ? data : []);
+      } catch (err) {
+        if (active) setResumeLoadError(err.response?.data?.error || "Could not load your resume library.");
+      } finally {
+        if (active) setResumesLoading(false);
+      }
+    };
+    loadResumes();
+    return () => { active = false; };
+  }, [isOpen]);
 
   useEffect(() => {
     const handler = (e) => { if (e.key === "Escape" && isOpen) onClose(); };
@@ -98,41 +121,53 @@ export const ApplicationModal = ({ isOpen, onClose, onSave, initialData = null }
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (stageName === "") {
+      setFormError("Enter a custom stage name.");
+      return;
+    }
     setSubmitting(true);
     setFormError("");
 
     try {
-      let resumeId = existingResume?.id || null;
+      let resumeId = selectedResumeId || null;
 
-      // If the user selected a NEW resume file, upload it first
       if (resumeFile) {
         setUploadingResume(true);
         const formData = new FormData();
         formData.append("resume", resumeFile);
-        // Use company + role as the auto-label so the user doesn't have to type it
-        formData.append("label", `${company.trim() || "Resume"} - ${role.trim() || new Date().toLocaleDateString()}`);
-        try {
-          const res = await api.post("/resumes/upload", formData, {
-            headers: { "Content-Type": "multipart/form-data" },
-          });
-          resumeId = res.data.id;
-        } catch (uploadErr) {
-          setFormError(uploadErr.response?.data?.error || "Resume upload failed. Please try again.");
-          setSubmitting(false);
-          setUploadingResume(false);
-          return;
-        }
+        formData.append("label", resumeLabel.trim());
+        const res = await api.post("/resumes/upload", formData, {
+          headers: { "Content-Type": "multipart/form-data" },
+        });
+        resumeId = res.data.id;
+        setResumes((current) => [res.data, ...current]);
+        setSelectedResumeId(res.data.id);
+        setResumeFile(null);
+        if (fileInputRef.current) fileInputRef.current.value = "";
         setUploadingResume(false);
       }
 
+      const shouldSetAppliedAt = initialData?.appliedAt
+        ? appliedDay !== localDateInput(initialData.appliedAt)
+        : appliedDay !== today || stageChanged;
+      const appliedAt = shouldSetAppliedAt
+        ? (!initialData && appliedDay === today ? stageTimestamp(appliedDay) : new Date(`${appliedDay}T00:00:00`).toISOString())
+        : undefined;
+
       await onSave({
-        company, role, status, jdText, notes, tags,
+        company, role, source: source.trim() || null, jdText, notes, tags,
+        ...((!initialData || stageChanged) && { status, customStageName: stageName }),
+        ...(appliedAt && { appliedAt }),
+        ...(stageChanged && { statusChangedAt: stageTimestamp(statusDay) }),
         interviewDate: interviewDate || null,
         resumeId,
       });
+      if (initialData?.id) {
+        queryClient.invalidateQueries({ queryKey: ["application-history", initialData.id], refetchType: "none" });
+      }
       onClose();
     } catch (err) {
-      setFormError(err.response?.data?.error || "Failed to save. Please check your inputs.");
+      setFormError(err.response?.data?.errors?.[0]?.message || err.response?.data?.error || "Failed to save. Please check your inputs.");
     } finally {
       setSubmitting(false);
       setUploadingResume(false);
@@ -173,10 +208,12 @@ export const ApplicationModal = ({ isOpen, onClose, onSave, initialData = null }
 
         {/* Error */}
         {formError && (
-          <div style={{ background: "rgba(178,58,47,0.08)", border: "1px solid rgba(178,58,47,0.25)", borderRadius: 2, padding: "0.6rem 0.875rem", marginBottom: "1rem", fontFamily: "var(--font-ui)", fontSize: "0.8rem", color: "var(--string)" }}>
+          <div role="alert" style={{ background: "rgba(178,58,47,0.08)", border: "1px solid rgba(178,58,47,0.25)", borderRadius: 2, padding: "0.6rem 0.875rem", marginBottom: "1rem", fontFamily: "var(--font-ui)", fontSize: "0.8rem", color: "var(--string)" }}>
             {formError}
           </div>
         )}
+
+        {initialData?.id && <ApplicationStatusTimeline key={initialData.id} applicationId={initialData.id} />}
 
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
           {/* Company */}
@@ -196,7 +233,7 @@ export const ApplicationModal = ({ isOpen, onClose, onSave, initialData = null }
           </div>
 
           {/* Role + Status */}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+          <div className="application-history-fields">
             <div>
               <Label>Role / Title *</Label>
               <input
@@ -208,18 +245,61 @@ export const ApplicationModal = ({ isOpen, onClose, onSave, initialData = null }
                 className="cork-input no-icon"
               />
             </div>
-            <div>
-              <Label>Status</Label>
+            <label>
+              <span className="application-date-label">{customStageName === null ? "Status" : "Board column"}</span>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
                 className="cork-input no-icon"
                 style={{ appearance: "none", cursor: "pointer" }}
               >
-                {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {APPLICATION_STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
-            </div>
+            </label>
           </div>
+
+          <div className="application-custom-stage">
+            <label className="application-stage-toggle">
+              <input
+                type="checkbox"
+                checked={customStageName !== null}
+                onChange={(e) => setCustomStageName(e.target.checked ? initialData?.customStageName ?? "" : null)}
+              />
+              Use a custom stage
+            </label>
+            {customStageName !== null && (
+              <label>
+                <span className="application-date-label">Custom stage name</span>
+                <input
+                  type="text"
+                  className="cork-input no-icon"
+                  required
+                  maxLength={80}
+                  placeholder="e.g. Portfolio review"
+                  value={customStageName}
+                  onChange={(e) => setCustomStageName(e.target.value)}
+                />
+              </label>
+            )}
+          </div>
+
+          <div className="application-history-fields">
+            <label>
+              <span className="application-date-label">Applied date</span>
+              <input type="date" className="cork-input no-icon" required value={appliedDay} max={today} onChange={(e) => setAppliedDay(e.target.value)} />
+            </label>
+            {stageChanged && (
+              <label>
+                <span className="application-date-label">Date of stage change</span>
+                <input type="date" className="cork-input no-icon" required value={statusDay} min={appliedDay} max={today} onChange={(e) => setStatusDay(e.target.value)} />
+              </label>
+            )}
+          </div>
+
+          <label>
+            <span className="application-date-label">Application source</span>
+            <input type="text" className="cork-input no-icon" maxLength={120} placeholder="e.g. Referral, LinkedIn, company careers page" value={source} onChange={(event) => setSource(event.target.value)} />
+          </label>
 
           {/* Interview Date */}
           <div>
@@ -238,90 +318,88 @@ export const ApplicationModal = ({ isOpen, onClose, onSave, initialData = null }
             />
           </div>
 
-          {/* Resume Upload */}
+          {/* Resume library selection */}
           <div>
-            <Label extra={<span style={{ fontFamily: "var(--font-hand)", fontSize: "0.72rem", color: "var(--grey)" }}>optional · PDF or DOCX</span>}>
-              <FileText size={12} style={{ display: "inline", marginRight: 4 }} />Resume
+            <Label extra={<a href="/resumes" target="_blank" rel="noopener noreferrer" style={{ fontSize: "0.72rem" }}>Manage library</a>}>
+              <FileText size={12} style={{ display: "inline", marginRight: 4 }} />Attach a resume
             </Label>
-
-            {/* When resume is already attached and user hasn't selected a replacement yet */}
-            {existingResume && !resumeFile ? (
-              <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", padding: "0.875rem", background: "rgba(74,124,89,0.08)", border: "1px solid rgba(74,124,89,0.3)", borderRadius: 3 }}>
-                <FileText size={18} style={{ color: "var(--stamp-green)", flexShrink: 0 }} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <p style={{ fontFamily: "var(--font-display)", fontSize: "0.9rem", fontWeight: 700, color: "var(--ink)", margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {existingResume.label}
-                  </p>
-                  <p style={{ fontFamily: "var(--font-ui)", fontSize: "0.72rem", color: "var(--stamp-green)", margin: 0 }}>
-                    Attached Resume · PDF / DOCX
-                  </p>
-                </div>
-                <div style={{ display: "flex", gap: "0.5rem", flexShrink: 0 }}>
-                  <button
-                    type="button"
-                    onClick={handleDownloadResume}
-                    disabled={downloadingResume}
-                    className="btn-cork"
-                    style={{ display: "flex", alignItems: "center", gap: "0.4rem", fontSize: "0.75rem", padding: "0.4rem 0.75rem" }}
-                  >
-                    {downloadingResume ? <Loader2 size={13} style={{ animation: "spin 1s linear infinite" }} /> : <Download size={13} />}
-                    Download
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setExistingResume(null); setTimeout(() => fileInputRef.current?.click(), 50); }}
-                    className="btn-cork-outline"
-                    style={{ fontSize: "0.75rem", padding: "0.4rem 0.75rem" }}
-                    title="Replace with another file"
-                  >
-                    Replace
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setExistingResume(null)}
-                    className="btn-icon btn-icon-danger"
-                    title="Remove resume"
-                    style={{ padding: "0.4rem" }}
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              </div>
-            ) : (
-              /* File picker area (shown when no resume is attached or replacing) */
-              <div
-                style={{ border: "2px dashed rgba(31,28,23,0.2)", borderRadius: 3, padding: "0.875rem", textAlign: "center", cursor: "pointer", background: resumeFile ? "rgba(74,124,89,0.06)" : "transparent", transition: "background 0.15s" }}
-                onClick={() => fileInputRef.current?.click()}
+            <select
+              value={resumeFile ? "" : selectedResumeId}
+              onChange={(e) => {
+                setSelectedResumeId(e.target.value);
+                setResumeFile(null);
+                if (fileInputRef.current) fileInputRef.current.value = "";
+              }}
+              className="cork-input no-icon"
+              disabled={resumesLoading}
+              aria-label="Select a resume from your library"
+            >
+              <option value="">{resumesLoading ? "Loading resumes…" : "No resume attached"}</option>
+              {selectedResume && !resumes.some((resume) => resume.id === selectedResume.id) && (
+                <option value={selectedResume.id}>{selectedResume.label}</option>
+              )}
+              {resumes.map((resume) => (
+                <option key={resume.id} value={resume.id}>{resume.label}</option>
+              ))}
+            </select>
+            {selectedResume && !resumeFile && (
+              <button
+                type="button"
+                onClick={handleDownloadResume}
+                disabled={downloadingResume}
+                className="btn-cork-outline"
+                style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem", marginTop: "0.5rem", fontSize: "0.75rem" }}
               >
-                {resumeFile ? (
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "0.5rem" }}>
-                    <FileText size={16} style={{ color: "var(--stamp-green)" }} />
-                    <span style={{ fontFamily: "var(--font-ui)", fontSize: "0.82rem", color: "var(--ink)", fontWeight: 600 }}>{resumeFile.name}</span>
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); setResumeFile(null); if (fileInputRef.current) fileInputRef.current.value = ""; }}
-                      style={{ background: "none", border: "none", cursor: "pointer", color: "var(--grey)", marginLeft: "0.25rem" }}
-                    >
-                      ×
-                    </button>
-                  </div>
-                ) : (
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "0.5rem" }}>
-                    <Upload size={14} style={{ color: "var(--grey)" }} />
-                    <span style={{ fontFamily: "var(--font-ui)", fontSize: "0.8rem", color: "var(--grey)" }}>
-                      Click to attach a resume (.pdf or .docx)
-                    </span>
-                  </div>
-                )}
+                {downloadingResume ? <Loader2 size={13} /> : <Download size={13} />}
+                Download selected resume
+              </button>
+            )}
+            {resumeLoadError && <p role="alert" style={{ color: "var(--string)", fontSize: "0.75rem", margin: "0.4rem 0 0" }}>{resumeLoadError}</p>}
+
+            <div style={{ marginTop: "0.75rem", paddingTop: "0.75rem", borderTop: "1px dashed rgba(31,28,23,0.15)" }}>
+              <label style={{ display: "block", fontSize: "0.75rem", color: "var(--grey)", marginBottom: "0.35rem" }}>
+                Add a new resume to your library
+              </label>
+              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem" }}>
                 <input
                   ref={fileInputRef}
                   type="file"
                   accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                  style={{ display: "none" }}
-                  onChange={(e) => { setResumeFile(e.target.files[0] || null); setFormError(""); }}
+                  disabled={resumes.length >= 5}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] || null;
+                    if (file && file.size > 10 * 1024 * 1024) {
+                      e.target.value = "";
+                      setResumeFile(null);
+                      setFormError("Resume files must be 10 MB or smaller.");
+                      return;
+                    }
+                    setResumeFile(file);
+                    setSelectedResumeId("");
+                    setResumeLabel(`${company.trim() || "Resume"} - ${role.trim() || new Date().toLocaleDateString()}`);
+                    setFormError("");
+                  }}
+                  style={{ maxWidth: "100%", fontSize: "0.75rem" }}
                 />
               </div>
-            )}
+              {resumeFile && (
+                <input
+                  required
+                  maxLength={80}
+                  value={resumeLabel}
+                  onChange={(e) => setResumeLabel(e.target.value)}
+                  placeholder="Name this resume"
+                  className="cork-input no-icon"
+                  style={{ marginTop: "0.5rem" }}
+                  aria-label="Resume library name"
+                />
+              )}
+              {resumes.length >= 5 && (
+                <p style={{ color: "var(--grey)", fontSize: "0.72rem", margin: "0.35rem 0 0" }}>
+                  Your library is full. Delete a resume from the library to add another.
+                </p>
+              )}
+            </div>
           </div>
 
           {/* Job Description */}
@@ -410,6 +488,7 @@ export const ApplicationModal = ({ isOpen, onClose, onSave, initialData = null }
             <InterviewStagesTimeline
               applicationId={initialData.id}
               initialStages={initialData.stages || []}
+              onStagesChange={() => queryClient.invalidateQueries({ queryKey: ["applications"] })}
             />
           )}
 

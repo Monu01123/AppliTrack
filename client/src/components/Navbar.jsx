@@ -3,7 +3,7 @@
 // Horizontal top-bar navigation — Corkboard design system.
 // 3-column layout: Logo | Nav links (centered) | User info + Sign-out
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { LogOut, Menu, X } from "lucide-react";
@@ -20,10 +20,14 @@ const ChromeIcon = ({ size = 14 }) => (
 );
 
 const NAV_LINKS = [
+  { to: "/today",        label: "Today"        },
   { to: "/",             label: "Overview"     },
   { to: "/applications", label: "Applications" },
+  { to: "/calendar",     label: "Calendar"     },
   { to: "/analytics",    label: "Funnel Stats" },
   { to: "/reminders",    label: "Reminders"    },
+  { to: "/resumes",      label: "Resumes"      },
+  { to: "/autofill-profile", label: "Autofill Profile" },
 ];
 
 const EXTENSION_URL = "https://chromewebstore.google.com/detail/hireiq-job-clipper/jionmlbcapmnbggkgmkjcgmdbpfpdpjd";
@@ -49,8 +53,8 @@ export const Navbar = () => {
 
   return (
     <header
+      className="hireiq-navbar"
       style={{
-        background: "var(--wall)",
         borderBottom: "1px solid rgba(31,28,23,0.13)",
         position: "sticky",
         top: 0,
@@ -92,7 +96,7 @@ export const Navbar = () => {
 
         {/* Col 2: Nav links — centered, desktop only */}
         <nav
-          className="hidden md:flex"
+          className="hidden xl:flex"
           style={{ flex: 1, justifyContent: "center", alignItems: "center", gap: "0.25rem" }}
         >
           {NAV_LINKS.map(({ to, label }) => {
@@ -101,32 +105,10 @@ export const Navbar = () => {
               <Link
                 key={to}
                 to={to}
-                style={{
-                  fontFamily: "var(--font-ui)",
-                  fontSize: "0.875rem",
-                  fontWeight: active ? 600 : 400,
-                  color: active ? "var(--ink)" : "var(--grey)",
-                  textDecoration: "none",
-                  padding: "0.4rem 0.9rem",
-                  position: "relative",
-                  transition: "color 0.15s",
-                  whiteSpace: "nowrap",
-                }}
+                className="hireiq-nav-link"
+                aria-current={active ? "page" : undefined}
               >
                 {label}
-                {active && (
-                  <span
-                    style={{
-                      position: "absolute",
-                      bottom: -1,
-                      left: "0.9rem",
-                      right: "0.9rem",
-                      height: "2px",
-                      background: "var(--string)",
-                      borderRadius: "1px",
-                    }}
-                  />
-                )}
               </Link>
             );
           })}
@@ -175,7 +157,7 @@ export const Navbar = () => {
 
         {/* Col 3: User info + Logout — fixed width, right-aligned, desktop only */}
         <div
-          className="hidden md:flex"
+          className="hidden xl:flex"
           style={{ flex: "0 0 140px", justifyContent: "flex-end", alignItems: "center", gap: "0.75rem" }}
         >
           <div style={{ textAlign: "right" }}>
@@ -193,9 +175,11 @@ export const Navbar = () => {
 
         {/* Mobile hamburger — far right, only on small screens */}
         <button
-          className="flex items-center md:hidden ml-auto"
+          className="flex items-center xl:hidden ml-auto"
           onClick={() => setMobileOpen((v) => !v)}
           aria-label="Toggle menu"
+          aria-expanded={mobileOpen}
+          aria-controls="hireiq-mobile-menu"
           style={{ background: "none", border: "none", cursor: "pointer", color: "var(--ink)", padding: "0.35rem" }}
         >
           {mobileOpen ? <X size={20} /> : <Menu size={20} />}
@@ -205,7 +189,8 @@ export const Navbar = () => {
       {/* ── Mobile dropdown menu ── */}
       {mobileOpen && (
         <div
-          className="md:hidden"
+          className="xl:hidden hireiq-mobile-menu"
+          id="hireiq-mobile-menu"
           style={{
             background: "var(--wall)",
             borderTop: "1px solid rgba(31,28,23,0.1)",
@@ -218,6 +203,7 @@ export const Navbar = () => {
               <Link
                 key={to}
                 to={to}
+                aria-current={active ? "page" : undefined}
                 onClick={() => setMobileOpen(false)}
                 style={{
                   display: "block",

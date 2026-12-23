@@ -17,6 +17,8 @@ const processDueReminders = async () => {
     const dueReminders = await prisma.reminder.findMany({
       where: {
         sent: false,
+        completedAt: null,
+        application: { deletedAt: null },
         sendAt: { lte: now }, // lte = Less Than or Equal to current time
       },
       include: {
@@ -34,7 +36,7 @@ const processDueReminders = async () => {
       try {
         // 1. ATOMIC CLAIM: Mark as sent FIRST so another process or retry won't double-send
         const claimed = await prisma.reminder.updateMany({
-          where: { id: reminder.id, sent: false },
+          where: { id: reminder.id, sent: false, completedAt: null, sendAt: reminder.sendAt, application: { deletedAt: null } },
           data: { sent: true },
         });
         if (claimed.count === 0) continue; // Already claimed by another worker
@@ -50,8 +52,8 @@ const processDueReminders = async () => {
         sentCount++;
       } catch (emailErr) {
         // Rollback claim if email delivery actually failed
-        await prisma.reminder.update({
-          where: { id: reminder.id },
+        await prisma.reminder.updateMany({
+          where: { id: reminder.id, completedAt: null, sendAt: reminder.sendAt },
           data: { sent: false },
         });
         console.error(`❌ [CRON] Failed to send reminder ${reminder.id}:`, emailErr.message);
