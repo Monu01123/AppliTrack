@@ -30,7 +30,7 @@ const NAV_LINKS = [
   { to: "/autofill-profile", label: "Autofill Profile" },
 ];
 
-const EXTENSION_URL = "https://chromewebstore.google.com/detail/hireiq-job-clipper/jionmlbcapmnbggkgmkjcgmdbpfpdpjd";
+const EXTENSION_URL = "/hireiq-clipper.zip";
 
 // Tiny SVG push-pin for the logo
 const PinIcon = () => (
@@ -114,7 +114,7 @@ export const Navbar = () => {
           })}
           {/* Chrome Extension Link */}
           <a
-            href={EXTENSION_URL}
+            download href={EXTENSION_URL}
             target="_blank"
             rel="noopener noreferrer"
             title="Get Chrome Extension"
@@ -223,7 +223,7 @@ export const Navbar = () => {
 
           {/* Chrome Extension Link — Mobile */}
           <a
-            href={EXTENSION_URL}
+            download href={EXTENSION_URL}
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => setMobileOpen(false)}

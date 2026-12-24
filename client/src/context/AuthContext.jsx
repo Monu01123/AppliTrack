@@ -102,6 +102,7 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem("hireiq_token");
     localStorage.removeItem("hireiq_refresh_token");
     localStorage.removeItem("hireiq_user");
+    window.dispatchEvent(new Event("hireiq:session-changed"));
   };
 
   return (

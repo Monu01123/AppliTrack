@@ -7,7 +7,8 @@
 const { PutObjectCommand, DeleteObjectCommand, GetObjectCommand } = require("@aws-sdk/client-s3");
 const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 const multer = require("multer");
-const pdfParse = require("pdf-parse");
+const { randomUUID } = require("node:crypto");
+const { PDFParse } = require("pdf-parse");
 const mammoth = require("mammoth");
 const s3 = require("../lib/s3");
 const prisma = require("../lib/prisma");
@@ -15,6 +16,7 @@ const prisma = require("../lib/prisma");
 const BUCKET = process.env.AWS_S3_BUCKET;
 const REGION = process.env.AWS_REGION || "ap-south-1";
 const MAX_RESUMES = 5;
+const libraryFull = `Your resume library is full. Delete a resume before adding another (maximum ${MAX_RESUMES}).`;
 
 // ─── MULTER CONFIG ─────────────────────────────────────────────────────────────
 // Store files in memory (Buffer) — we stream them straight to S3, never to disk.
@@ -50,12 +52,15 @@ const extractText = async (buffer, mimetype, originalname = "") => {
   const name = (originalname || "").toLowerCase();
 
   if (mime.includes("pdf") || name.endsWith(".pdf")) {
+    const parser = new PDFParse({ data: new Uint8Array(buffer) });
     try {
-      const data = await pdfParse(buffer);
-      return data?.text || "";
+      const data = await parser.getText({ pageJoiner: "" });
+      return data.text;
     } catch (pdfErr) {
       console.warn("pdf-parse encountered an issue while extracting text:", pdfErr.message);
       return "";
+    } finally {
+      await parser.destroy();
     }
   }
   if (mime.includes("word") || mime.includes("docx") || mime.includes("msword") || name.endsWith(".docx") || name.endsWith(".doc")) {
@@ -100,20 +105,19 @@ const getResumes = async (req, res, next) => {
 // Expects form field "resume" (the file) and "label" (string).
 // Uploads to S3, extracts text, creates DB record.
 const uploadResume = async (req, res, next) => {
+  let uploadedKey;
   try {
     if (!req.file) {
       return res.status(400).json({ error: "No file provided. Please attach a PDF or DOCX file." });
     }
     const { label } = req.body;
-    if (!label || !label.trim() || label.trim().length > 80) {
+    if (typeof label !== "string" || !label.trim() || label.trim().length > 80) {
       return res.status(400).json({ error: "A resume label is required and must be 80 characters or fewer." });
     }
 
     const resumeCount = await prisma.resume.count({ where: { userId: req.userId } });
     if (resumeCount >= MAX_RESUMES) {
-      return res.status(409).json({
-        error: `Your resume library is full. Delete a resume before adding another (maximum ${MAX_RESUMES}).`,
-      });
+      return res.status(409).json({ error: libraryFull });
     }
 
     // 1. Extract plain text from the file buffer for AI scoring
@@ -124,12 +128,7 @@ const uploadResume = async (req, res, next) => {
       console.warn("Text extraction issue:", extractErr.message);
     }
 
-    if (!extractedText || !extractedText.trim()) {
-      extractedText = `[Attached file: ${req.file.originalname} - Text extraction unavailable or visual PDF]`;
-    }
-
-    // 2. Build a unique S3 key: resumes/<userId>/<timestamp>-<filename>
-    const fileKey = `resumes/${req.userId}/${Date.now()}-${req.file.originalname.replace(/\s+/g, "_")}`;
+    const fileKey = `resumes/${req.userId}/${randomUUID()}`;
 
     // 3. Upload the original file to S3
     await s3.send(
@@ -142,25 +141,34 @@ const uploadResume = async (req, res, next) => {
       })
     );
 
+    uploadedKey = fileKey;
     const fileUrl = process.env.AWS_S3_ENDPOINT
       ? `${process.env.AWS_S3_ENDPOINT.replace(/\/+$/, "")}/${BUCKET}/${fileKey.split("/").map(encodeURIComponent).join("/")}`
       : `https://${BUCKET}.s3.${REGION}.amazonaws.com/${fileKey}`;
 
     // 4. Save resume metadata + extracted text to database
-    const resume = await prisma.resume.create({
-      data: {
-        userId: req.userId,
-        label: label.trim(),
-        fileUrl,
-        fileKey,
-        extractedText,
-        mimeType: req.file.mimetype,
-      },
-      select: { id: true, label: true, fileUrl: true, mimeType: true, createdAt: true },
+    const resume = await prisma.$transaction(async (tx) => {
+      // Serialize the final library-size check across concurrent uploads by this user.
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${req.userId} FOR UPDATE`;
+      if (await tx.resume.count({ where: { userId: req.userId } }) >= MAX_RESUMES) {
+        throw Object.assign(new Error(libraryFull), { statusCode: 409 });
+      }
+      return tx.resume.create({
+        data: { userId: req.userId, label: label.trim(), fileUrl, fileKey, extractedText, mimeType: req.file.mimetype },
+        select: { id: true, label: true, fileUrl: true, mimeType: true, createdAt: true },
+      });
     });
 
+    uploadedKey = null;
     res.status(201).json(resume);
   } catch (err) {
+    if (uploadedKey) {
+      try {
+        await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: uploadedKey }));
+      } catch (cleanupError) {
+        console.error("Failed to remove an unlinked resume upload", cleanupError.name);
+      }
+    }
     next(err);
   }
 };

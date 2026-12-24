@@ -9,7 +9,7 @@ const prisma = require("../lib/prisma");
 const { aiScoreResponseSchema } = require("../middleware/validate");
 const { consumeDailyAiScoreAttempt, AI_SCORE_DAILY_LIMIT } = require("../lib/redis");
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+const ai = process.env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }) : null;
 
 const scoreResume = async (req, res, next) => {
   try {
@@ -35,6 +35,9 @@ const scoreResume = async (req, res, next) => {
     // Auto-use the linked resume's extracted text.
     // If the user manually passed resumeText in the request body, use that as an override.
     const resumeText = (requestedResumeText || application.resume?.extractedText || "").trim();
+    if (!requestedResumeText && application.resume && (!resumeText || /^\[Attached file:.*Text extraction unavailable or visual PDF\]$/s.test(resumeText))) {
+      return res.status(400).json({ error: "This resume has no readable text. Upload a text-based PDF or DOCX to score it." });
+    }
     if (!resumeText) {
       return res.status(400).json({
         error: "Please edit this application and attach a resume first.",
@@ -48,6 +51,8 @@ const scoreResume = async (req, res, next) => {
     if (resumeText.length > 15000) {
       return res.status(400).json({ error: "Resume text exceeds 15,000 character limit" });
     }
+
+    if (!ai) return res.status(503).json({ error: "AI scoring is currently unavailable." });
 
     // Reserve an attempt atomically before calling Gemini. The quota uses the
     // Asia/Kolkata calendar day and includes provider failures.
@@ -73,7 +78,7 @@ const scoreResume = async (req, res, next) => {
     let response;
     try {
       response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
+        model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
         contents: prompt,
         config: {
           responseMimeType: "application/json",

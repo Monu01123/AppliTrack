@@ -49,8 +49,15 @@
         <div id="login-error" class="error-msg hidden"></div>
         <button type="submit" class="btn primary" id="login-btn">Log In</button>
       </form>
+        <details class="server-settings">
+          <summary>Connection settings</summary>
+          <label for="api-base-url">HireIQ API URL</label>
+          <input id="api-base-url" type="url" placeholder="https://your-api.example.com/api">
+          <button id="save-api-url-btn" type="button" class="btn secondary">Save API URL</button>
+          <div id="api-url-status" class="small-status"></div>
+        </details>
       <div style="text-align: center; margin-top: 16px; font-size: 13px; color: var(--grey);">
-        Don't have an account? <a href="https://appli-track-seven.vercel.app/auth" target="_blank" style="color: var(--stamp-blue); text-decoration: none; font-weight: 600;">Sign up here</a>
+        Don't have an account? <a id="signup-link" href="https://3.27.186.96.nip.io/auth" target="_blank" style="color: var(--stamp-blue); text-decoration: none; font-weight: 600;">Sign up here</a>
       </div>
     </div>
 
@@ -77,6 +84,18 @@
         </div>
       </div>
 
+      <section class="autofill-card">
+        <h2>Application Autofill</h2>
+        <p id="autofill-status">Scan for fields matching your profile and review them before filling. File uploads, consent, sensitive details, and open-ended answers stay manual.</p>
+        <div id="autofill-error" class="error-msg hidden"></div>
+        <div id="autofill-preview" class="autofill-preview hidden"></div>
+        <div class="autofill-actions">
+          <button id="scan-form-btn" type="button" class="btn secondary">Scan this form</button>
+          <button id="fill-form-btn" type="button" class="btn primary hidden">Fill matched fields</button>
+        </div>
+        <a id="edit-profile-btn" href="https://3.27.186.96.nip.io/autofill-profile" target="_blank" rel="noopener noreferrer" class="profile-link">Edit autofill profile</a>
+      </section>
+
       <div id="loading-state" class="state-msg hidden">
         <div class="spinner"></div>
         <p>Scanning page for job details...</p>
@@ -96,7 +115,7 @@
           <button id="logout-btn" class="btn secondary" style="flex: 1;">Logout</button>
           <button id="save-btn" class="btn primary hidden" style="flex: 2;">Save to Board</button>
         </div>
-        <a href="https://appli-track-seven.vercel.app" target="_blank" class="btn secondary" style="text-align: center; text-decoration: none; font-family: var(--font-ui); display: flex; align-items: center; justify-content: center; gap: 6px;">
+        <a id="dashboard-link" href="https://3.27.186.96.nip.io/" target="_blank" class="btn secondary" style="text-align: center; text-decoration: none; font-family: var(--font-ui); display: flex; align-items: center; justify-content: center; gap: 6px;">
           <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
           Open Dashboard
         </a>
@@ -107,6 +126,7 @@
     </div>
 
   </div>
+  <script src="connection.js"></script>
   <script src="popup.js" type="module"></script>
 </body>
 </html>

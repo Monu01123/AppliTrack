@@ -1,20 +1,24 @@
-// background.js
-// Service worker for HireIQ Job Clipper
+importScripts("connection.js");
 
-chrome.runtime.onInstalled.addListener(() => {
-  console.log("HireIQ Job Clipper installed.");
-});
-
-// Listen for authentication sync from the web app
-chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-  if (request.action === "SYNC_AUTH") {
-    chrome.storage.local.set({ 
-      auth_token: request.token, 
-      refresh_token: request.refreshToken,
-      user: request.user 
-    }).then(() => {
-      sendResponse({ success: true });
-    });
-    return true; // Keep message channel open for async response
-  }
+chrome.runtime.onMessage.addListener((request, sender, respond) => {
+  if (!["SYNC_AUTH", "CLEAR_WEB_AUTH"].includes(request.action) || sender.frameId !== 0 || !sender.tab) return;
+  (async () => {
+    const settings = await chrome.storage.local.get(["custom_api_url", "auth_api_url", "web_synced"]);
+    const api = HireIQConnection.apiFor(settings);
+    if (new URL(sender.url).origin !== HireIQConnection.webOrigin(api)) return false;
+    if (request.action === "CLEAR_WEB_AUTH") {
+      if (settings.auth_api_url === api && settings.web_synced &&
+          (!request.previousToken || settings.web_synced === request.previousToken)) {
+        await chrome.storage.local.remove(HireIQConnection.sessionKeys);
+      }
+    } else {
+      if (!request.token || !request.user?.id) return false;
+      await chrome.storage.local.set({
+        auth_token: request.token, refresh_token: request.refreshToken || null,
+        user: request.user, auth_api_url: api, web_synced: request.token,
+      });
+    }
+    return true;
+  })().then(success => respond({ success }), () => respond({ success: false }));
+  return true;
 });

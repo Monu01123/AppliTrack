@@ -162,7 +162,7 @@ export const DashboardPage = () => {
     try { localStorage.setItem("hireiq_ext_banner_dismissed", "true"); } catch {}
   };
 
-  const EXTENSION_URL = "https://chromewebstore.google.com/detail/hireiq-job-clipper/jionmlbcapmnbggkgmkjcgmdbpfpdpjd";
+  const EXTENSION_URL = "/hireiq-clipper.zip";
 
   return (
     <div className="hireiq-showcase overview-page">
@@ -276,9 +276,13 @@ export const DashboardPage = () => {
           <div className="overview-tool-row" id="extension-banner">
             <div className="overview-tool-title"><Puzzle size={18} aria-hidden="true" /><h3>HireIQ Clipper</h3></div>
             <div className="showcase-actions">
-              <a id="extension-install-btn" className="showcase-button" href={EXTENSION_URL} target="_blank" rel="noopener noreferrer">Add to Chrome <ExternalLink size={14} /></a>
+              <a id="extension-install-btn" className="showcase-button" download href={EXTENSION_URL} title="Unzip the download and choose Load unpacked in Chrome Extensions with Developer mode on">Download extension <ExternalLink size={14} /></a>
               <button type="button" className="showcase-button overview-icon-button" onClick={dismissExtensionBanner} aria-label="Dismiss banner"><X size={16} /></button>
             </div>
+            <details style={{ width: "100%" }} className="overview-side-copy">
+              <summary>How to install in Chrome</summary>
+              Unzip the download, open <code>chrome://extensions</code>, and turn on Developer mode. Choose <strong>Load unpacked</strong> and select the folder containing <code>manifest.json</code>. Open the clipper and choose <strong>Log In via Web App</strong>.
+            </details>
           </div>
         )}
       </section>

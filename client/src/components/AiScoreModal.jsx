@@ -35,7 +35,8 @@ export const AiScoreModal = ({ isOpen, onClose, application }) => {
       // We don't need to send resumeText from the frontend anymore!
       const res = await api.post(`/applications/${application.id}/score`, {});
       const raw = res.data.aiScore || res.data;
-      const numericScore = raw.overallScore ?? raw.score ?? 75;
+      const numericScore = raw.overallScore ?? raw.score;
+      if (!Number.isInteger(numericScore)) throw new Error("Missing Gemini score");
       setScoreResult({
         overallScore: numericScore,
         verdict:
@@ -49,7 +50,7 @@ export const AiScoreModal = ({ isOpen, onClose, application }) => {
         missingSkills: raw.missingSkills || raw.missing || [],
       });
     } catch (err) {
-      setError(err.response?.data?.error || "AI scoring failed. Ensure your Gemini API Key is valid.");
+      setError(err.response?.data?.error || "Could not get a score from Gemini. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -110,6 +111,7 @@ export const AiScoreModal = ({ isOpen, onClose, application }) => {
               )}
             </div>
 
+            {linkedResume && <p className="overview-side-copy">Calculating a score sends the text of this resume and job description to Google Gemini.</p>}
             <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem", marginTop: "0.5rem" }}>
               <button type="button" onClick={onClose} className="btn-action">
                 Cancel

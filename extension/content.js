@@ -12,8 +12,196 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       sendResponse({ success: false, error: err.message });
     }
   }
+  if (request.action === "SCAN_APPLICATION_FORM") {
+    try {
+      sendResponse({ success: true, fields: scanApplicationForm() });
+    } catch (err) {
+      sendResponse({ success: false, error: err.message });
+    }
+  }
+  if (request.action === "FILL_APPLICATION_FORM") {
+    try {
+      sendResponse({ success: true, ...fillApplicationForm(request.fills || []) });
+    } catch (err) {
+      sendResponse({ success: false, error: err.message });
+    }
+  }
   return true; // Keep message channel open for async response if needed
 });
+
+const AUTOFILL_TARGET_ATTRIBUTE = "data-hireiq-autofill-target";
+const SENSITIVE_FIELD_LABEL = /(password|passcode|social.?security|\bssn\b|passport|national.?id|government.?id|credit.?card|debit.?card|bank.?account|date.?of.?birth|\bdob\b|gender|race|ethnic|veteran|disabilit|military service|sexual orientation|religion)/i;
+
+function getFieldLabel(element) {
+  const labels = element.labels ? Array.from(element.labels).map((label) => label.innerText.trim()) : [];
+  const wrappingLabel = element.closest("label")?.innerText?.trim();
+  const labelledBy = (element.getAttribute("aria-labelledby") || "")
+    .split(/\s+/)
+    .map((id) => document.getElementById(id)?.innerText?.trim())
+    .filter(Boolean);
+  const fieldContainer = element.closest(
+    ".ashby-application-form-field-entry, .ashby-application-form-input-radio-group, fieldset, [role='radiogroup']"
+  );
+  return [
+    ...labels,
+    wrappingLabel,
+    ...labelledBy,
+    fieldContainer?.innerText,
+    element.getAttribute("aria-label"),
+    element.getAttribute("autocomplete"),
+    element.getAttribute("placeholder"),
+    element.getAttribute("name"),
+    element.id,
+  ].filter(Boolean).join(" ").replace(/\s+/g, " ").trim().slice(0, 300);
+}
+
+function scanApplicationForm() {
+  const selector = "input:not([type='hidden']):not([type='password']):not([type='file']):not([type='submit']):not([type='reset']):not([type='button']):not([type='image']):not([type='checkbox']):not([type='radio']), textarea:not([name='g-recaptcha-response']), select";
+  const fields = Array.from(document.querySelectorAll(selector)).filter((element) => {
+    const style = window.getComputedStyle(element);
+    const label = getFieldLabel(element);
+    return !element.disabled &&
+      !element.readOnly &&
+      style.display !== "none" &&
+      style.visibility !== "hidden" &&
+      element.getClientRects().length > 0 &&
+      !SENSITIVE_FIELD_LABEL.test(label) &&
+      !/captcha/i.test(`${element.name} ${element.id}`);
+  });
+
+  const scannedFields = fields.map((element, index) => {
+    const targetId = `hireiq-field-${index}`;
+    element.setAttribute(AUTOFILL_TARGET_ATTRIBUTE, targetId);
+    return {
+      targetId,
+      label: getFieldLabel(element),
+      name: element.getAttribute("name") || "",
+      type: element.type || element.tagName.toLowerCase(),
+      tagName: element.tagName.toLowerCase(),
+      isAutocomplete: element.getAttribute("role") === "combobox",
+      isEmpty: !String(element.value || "").trim(),
+      options: element.tagName === "SELECT"
+        ? Array.from(element.options).map((option) => option.text.trim()).filter(Boolean).slice(0, 50)
+        : [],
+    };
+  });
+
+  const radioGroups = new Map();
+  for (const radio of document.querySelectorAll("input[type='radio']:not(:disabled)")) {
+    const groupRoot = radio.closest("fieldset, [role='radiogroup'], .ashby-application-form-input-radio-group");
+    const groupKey = `${radio.name || ""}:${groupRoot ? "group" : radio.id}`;
+    if (!radio.name || !groupRoot || radio.getClientRects().length === 0) continue;
+
+    const groupRadios = Array.from(groupRoot.querySelectorAll("input[type='radio']"));
+    const label = getRadioGroupLabel(groupRoot, groupRadios);
+    if (SENSITIVE_FIELD_LABEL.test(label)) continue;
+    radioGroups.set(groupKey, { groupRoot, groupRadios, label });
+  }
+
+  for (const [index, { groupRadios, label }] of Array.from(radioGroups.values()).entries()) {
+    const targetId = `hireiq-radio-${index}`;
+    groupRadios.forEach((radio) => radio.setAttribute(AUTOFILL_TARGET_ATTRIBUTE, targetId));
+    scannedFields.push({
+      targetId,
+      label,
+      name: groupRadios[0]?.name || "",
+      type: "radio-group",
+      tagName: "radio",
+      isEmpty: !groupRadios.some((radio) => radio.checked),
+      options: groupRadios.map(getRadioLabel).filter(Boolean),
+    });
+  }
+
+  return scannedFields;
+}
+
+function getRadioLabel(radio) {
+  const label = radio.labels ? Array.from(radio.labels).map((item) => item.innerText.trim()).join(" ") : "";
+  return (label || radio.closest("label")?.innerText || radio.parentElement?.innerText || "").trim();
+}
+
+function getRadioGroupLabel(groupRoot, radios) {
+  const legend = groupRoot.querySelector("legend")?.innerText?.trim();
+  let label = legend || groupRoot.innerText || "";
+  const optionLabels = radios.map(getRadioLabel).filter(Boolean).sort((a, b) => b.length - a.length);
+  for (const optionLabel of optionLabels) {
+    label = label.replace(optionLabel, " ");
+  }
+  return label.replace(/\s+/g, " ").trim().slice(0, 300);
+}
+
+function fillApplicationForm(fills) {
+  let filled = 0;
+  let skipped = 0;
+
+  for (const fill of fills) {
+    const targets = Array.from(document.querySelectorAll(`[${AUTOFILL_TARGET_ATTRIBUTE}]`))
+      .filter((target) => target.getAttribute(AUTOFILL_TARGET_ATTRIBUTE) === fill.targetId);
+    if (fill.tagName === "radio") {
+      const radios = targets.filter((target) => target instanceof HTMLInputElement && target.type === "radio");
+      const option = radios.find((radio) => getRadioLabel(radio).trim().toLowerCase() === String(fill.value).trim().toLowerCase());
+      const groupLabel = radios[0] ? getFieldLabel(radios[0]) : "";
+      if (!option || SENSITIVE_FIELD_LABEL.test(groupLabel) || (fill.requireEmpty && radios.some((radio) => radio.checked))) {
+        skipped += 1;
+        continue;
+      }
+
+      const checkedSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "checked")?.set;
+      if (!checkedSetter) {
+        skipped += 1;
+        continue;
+      }
+      checkedSetter.call(option, true);
+      option.dispatchEvent(new Event("input", { bubbles: true }));
+      option.dispatchEvent(new Event("change", { bubbles: true }));
+      filled += 1;
+      continue;
+    }
+
+    const element = targets[0];
+    if (!element || element.disabled || element.readOnly ||
+      (element.tagName === "INPUT" && ["hidden", "password", "file", "submit", "reset", "button", "image", "checkbox", "radio"].includes(element.type)) ||
+      SENSITIVE_FIELD_LABEL.test(getFieldLabel(element)) ||
+      (fill.requireEmpty && String(element.value || "").trim())) {
+      skipped += 1;
+      continue;
+    }
+
+    let value = String(fill.value ?? "");
+    if (!value) {
+      skipped += 1;
+      continue;
+    }
+
+    if (element.tagName === "SELECT") {
+      const option = Array.from(element.options).find((candidate) =>
+        candidate.text.trim().toLowerCase() === value.trim().toLowerCase()
+      );
+      if (!option) {
+        skipped += 1;
+        continue;
+      }
+      value = option.value;
+    }
+
+    const prototype = element.tagName === "TEXTAREA"
+      ? HTMLTextAreaElement.prototype
+      : element.tagName === "SELECT"
+        ? HTMLSelectElement.prototype
+        : HTMLInputElement.prototype;
+    const valueSetter = Object.getOwnPropertyDescriptor(prototype, "value")?.set;
+    if (!valueSetter) {
+      skipped += 1;
+      continue;
+    }
+    valueSetter.call(element, value);
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+    element.dispatchEvent(new Event("change", { bubbles: true }));
+    filled += 1;
+  }
+
+  return { filled, skipped };
+}
 
 function extractJobData() {
   const url = window.location.href;
@@ -224,31 +412,4 @@ function parseGeneric() {
   }
 
   return { role, company, jdText };
-}
-
-// --- AUTO AUTHENTICATION SYNC ---
-// If we are on the HireIQ web app, poll localStorage for the token (since it's a SPA and doesn't reload)
-if (window.location.hostname.includes("appli-track-seven.vercel.app") || window.location.hostname === "localhost") {
-  let lastSyncedToken = null;
-
-  setInterval(() => {
-    const token = localStorage.getItem("hireiq_token");
-    const refreshToken = localStorage.getItem("hireiq_refresh_token");
-    const userStr = localStorage.getItem("hireiq_user");
-    
-    // Only sync if the token exists and is different from the last one we synced
-    if (token && userStr && token !== lastSyncedToken) {
-      try {
-        const user = JSON.parse(userStr);
-        chrome.runtime.sendMessage({ action: "SYNC_AUTH", token, refreshToken, user }, (response) => {
-          if (response && response.success) {
-            lastSyncedToken = token;
-            console.log("HireIQ Extension: Successfully synced authentication token!");
-          }
-        });
-      } catch (e) {
-        console.error("HireIQ Extension: Failed to parse user data for sync");
-      }
-    }
-  }, 1000); // Check every second
 }

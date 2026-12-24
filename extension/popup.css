@@ -25,6 +25,8 @@ body {
     linear-gradient(rgba(0,0,0,0.03) 1px, transparent 1px),
     linear-gradient(90deg, rgba(0,0,0,0.03) 1px, transparent 1px);
   background-size: 20px 20px;
+  max-height: 600px;
+  overflow-y: auto;
 }
 
 .corkboard-container {
@@ -207,6 +209,85 @@ input:focus, textarea:focus {
 }
 .success-msg.hidden {
   display: none;
+}
+
+.server-settings {
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+  font-size: 12px;
+}
+.server-settings summary {
+  cursor: pointer;
+  color: var(--grey);
+  margin-bottom: 8px;
+}
+.server-settings input {
+  margin: 4px 0 8px;
+}
+.server-settings .btn {
+  font-size: 14px;
+  padding: 7px;
+}
+.small-status {
+  color: var(--stamp-green);
+  font-size: 11px;
+  margin-top: 5px;
+}
+
+.autofill-card {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: rgba(255,255,255,0.35);
+}
+.autofill-card h2 {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 19px;
+}
+.autofill-card p {
+  margin: 0 0 9px;
+  color: var(--grey);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.autofill-actions {
+  display: grid;
+  gap: 7px;
+}
+.autofill-actions .btn {
+  font-size: 15px;
+  padding: 7px;
+}
+.autofill-preview {
+  max-height: 150px;
+  overflow-y: auto;
+  margin: 8px 0;
+  border-top: 1px dashed var(--border);
+}
+.autofill-preview-row {
+  display: grid;
+  gap: 2px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+}
+.autofill-preview-row strong {
+  color: var(--ink);
+}
+.autofill-preview-row span {
+  overflow-wrap: anywhere;
+  color: var(--grey);
+}
+.profile-link {
+  display: block;
+  margin-top: 8px;
+  color: var(--stamp-blue);
+  text-align: center;
+  text-decoration: none;
+  font-size: 11px;
 }
 .stamp {
   font-family: var(--font-stamp);
