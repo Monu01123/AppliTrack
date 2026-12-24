@@ -13,13 +13,6 @@ const getPublicProfile = async (req, res, next) => {
   try {
     const { slugOrId } = req.params;
 
-    const cacheKey = `public:profile:${slugOrId}`;
-    const cachedData = await getCache(cacheKey);
-
-    if (cachedData && !cachedData.applications?.some((application) => application.status === "PHONE_SCREEN")) {
-      return res.json({ ...cachedData, cached: true });
-    }
-
     const user = await prisma.user.findFirst({
       where: {
         OR: [
@@ -47,6 +40,14 @@ const getPublicProfile = async (req, res, next) => {
       });
     }
 
+    const publicUser = { name: user.name, profileSlug: user.profileSlug, createdAt: user.createdAt };
+    // Cached applications must never bypass the current sharing setting or the slug lookup.
+    const cacheKey = `public:profile:contents:${user.id}`;
+    const cachedData = await getCache(cacheKey);
+    if (cachedData) {
+      return res.json({ user: publicUser, ...cachedData, cached: true });
+    }
+
     // Fetch sanitized applications (NO notes, NO jdText, NO jdUrl)
     const records = await prisma.application.findMany({
       where: { userId: user.id, deletedAt: null },
@@ -66,12 +67,7 @@ const getPublicProfile = async (req, res, next) => {
     const interviews = applications.filter((a) => a.status === "INTERVIEW").length;
     const offers = applications.filter((a) => a.status === "OFFER").length;
 
-    const result = {
-      user: {
-        name: user.name,
-        profileSlug: user.profileSlug,
-        createdAt: user.createdAt,
-      },
+    const contents = {
       stats: {
         total,
         interviews,
@@ -81,9 +77,9 @@ const getPublicProfile = async (req, res, next) => {
     };
 
     // Cache the public profile for 60 seconds
-    await setCache(cacheKey, result, 60);
+    await setCache(cacheKey, contents, 60);
 
-    res.json(result);
+    res.json({ user: publicUser, ...contents });
   } catch (err) {
     next(err);
   }
