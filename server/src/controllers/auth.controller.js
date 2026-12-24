@@ -11,7 +11,8 @@ const { OAuth2Client } = require("google-auth-library");
 const prisma = require("../lib/prisma");
 const { sendVerificationEmail } = require("../lib/mailer");
 
-const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
+const googleClient = googleClientId ? new OAuth2Client(googleClientId) : null;
 
 // In-memory rate limit map for resend verification
 const resendRateLimits = new Map();
@@ -238,9 +239,13 @@ const login = async (req, res, next) => {
 // Automatically creates a user or links to an existing account via email.
 
 const googleLogin = async (req, res, next) => {
+  if (!googleClient) {
+    return res.status(503).json({ error: "Google sign-in is unavailable. Continue with email." });
+  }
+
   try {
     const { credential } = req.body;
-    if (!credential) {
+    if (typeof credential !== "string" || !credential) {
       return res.status(400).json({ error: "Missing Google credential" });
     }
 
@@ -248,21 +253,39 @@ const googleLogin = async (req, res, next) => {
     const ticket = await googleClient.verifyIdToken({
       idToken: credential,
       // Pass the Client ID that we expect to ensure it matches
-      audience: process.env.GOOGLE_CLIENT_ID, 
+      audience: googleClientId,
     });
 
-    const payload = ticket.getPayload();
-    const { email, name, sub: googleId } = payload;
+    const { email, email_verified: emailVerified, hd, name, sub: googleId } = ticket.getPayload() || {};
+    if (!googleId || !email || emailVerified !== true) {
+      return res.status(401).json({ error: "Use a Google account with a verified email address." });
+    }
 
-    // Check if user exists by email
-    let user = await prisma.user.findUnique({ where: { email } });
+    let user = await prisma.user.findUnique({ where: { googleId } });
+    if (!user) {
+      // For a new link, Google must be authoritative for the address.
+      if (!email.toLowerCase().endsWith("@gmail.com") && !hd) {
+        return res.status(403).json({ error: "Continue with email for this address." });
+      }
+
+      user = await prisma.user.findUnique({ where: { email } });
+      if (user?.googleId) {
+        return res.status(401).json({ error: "This email is linked to a different Google account." });
+      }
+    }
 
     if (user) {
       // User exists! If they don't have a googleId linked yet, link it now.
       if (!user.googleId) {
         user = await prisma.user.update({
           where: { id: user.id },
-          data: { googleId, isVerified: true }, // Automatically verify email
+          data: {
+            googleId,
+            isVerified: true,
+            verificationToken: null,
+            // An unverified signup may have been created by someone other than the email owner.
+            ...(user.isVerified ? {} : { password: null }),
+          },
         });
       }
     } else {
@@ -293,7 +316,7 @@ const googleLogin = async (req, res, next) => {
       },
     });
   } catch (err) {
-    console.error("Google Login Error:", err);
+    console.error("Google Login Error:", err.code || err.name);
     res.status(401).json({ error: "Google authentication failed" });
   }
 };
