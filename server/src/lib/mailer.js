@@ -7,6 +7,9 @@ const nodemailer = require("nodemailer");
 
 const transporter = nodemailer.createTransport({
   service: "gmail",
+  connectionTimeout: 10000,
+  greetingTimeout: 10000,
+  socketTimeout: 20000,
   auth: {
     user: process.env.SMTP_USER,
     pass: process.env.SMTP_PASS, // Use Gmail App Password (not your main password)
@@ -85,11 +88,12 @@ const sendWeeklyDigestEmail = async ({ to, name, stats }) => {
 };
 
 const sendVerificationEmail = async ({ to, token }) => {
-  // The backend API URL (usually process.env.API_URL or default to localhost:5000)
-  const apiUrl = process.env.VITE_API_URL || "http://localhost:5000/api";
-  
-  // The link MUST point directly to the backend route so it can verify the token and then redirect.
-  const verificationLink = `${apiUrl}/auth/verify-email?token=${token}`;
+  const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
+  const apiUrl = process.env.PUBLIC_API_URL || process.env.VITE_API_URL ||
+    (process.env.NODE_ENV === "production" ? "/api" : "http://localhost:5000/api");
+  const verificationUrl = new URL(`${apiUrl.replace(/\/+$/, "")}/auth/verify-email`, clientUrl);
+  verificationUrl.searchParams.set("token", token);
+  const verificationLink = verificationUrl.href;
   
   const subject = "Verify your HireIQ account";
   const html = `
@@ -106,6 +110,9 @@ const sendVerificationEmail = async ({ to, token }) => {
 
   // Fallback for development if SMTP is not configured
   if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
+    if (process.env.NODE_ENV === "production") {
+      throw Object.assign(new Error("Verification email is temporarily unavailable. Please try again later."), { statusCode: 503 });
+    }
     console.log("\n=======================================================");
     console.log("✉️  MOCK EMAIL SENT (SMTP credentials missing in .env)");
     console.log(`To: ${to}`);
@@ -115,14 +122,19 @@ const sendVerificationEmail = async ({ to, token }) => {
     return true;
   }
 
-  return transporter.sendMail({
-    from: `"HireIQ" <${process.env.SMTP_USER}>`,
-    replyTo: process.env.SMTP_USER,
-    to,
-    subject,
-    text: `Hi there,\n\nPlease go to the following link to verify your email address and activate your account:\n\n${verificationLink}\n\nIf you didn't create an account, you can safely ignore this email.\n\nHireIQ — AI Job Application Tracker`,
-    html,
-  });
+  try {
+    return await transporter.sendMail({
+      from: `"HireIQ" <${process.env.SMTP_USER}>`,
+      replyTo: process.env.SMTP_USER,
+      to,
+      subject,
+      text: `Hi there,\n\nPlease go to the following link to verify your email address and activate your account:\n\n${verificationLink}\n\nIf you didn't create an account, you can safely ignore this email.\n\nHireIQ — AI Job Application Tracker`,
+      html,
+    });
+  } catch (error) {
+    console.error("[MAIL] Verification delivery failed:", error.code || "SMTP_ERROR");
+    throw Object.assign(new Error("We couldn't send your verification email. Sign in to request a new one."), { statusCode: 503 });
+  }
 };
 
 module.exports = { sendReminderEmail, sendWeeklyDigestEmail, sendVerificationEmail };

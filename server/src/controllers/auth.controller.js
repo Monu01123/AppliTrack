@@ -125,7 +125,9 @@ const verifyEmail = async (req, res, next) => {
     });
 
     const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
-    res.redirect(`${clientUrl}/login?verified=true`);
+    const signInUrl = new URL("/auth", clientUrl);
+    signInUrl.searchParams.set("verified", "true");
+    res.redirect(signInUrl.href);
   } catch (err) {
     next(err);
   }
